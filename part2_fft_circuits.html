@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Efficient FFT Circuits — Part 2</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --accent: #f78166;
+    --blue: #79c0ff;
+    --green: #3fb950;
+    --orange: #d29922;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --cyan: #56d364;
+    --yellow: #e3b341;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --highlight: #f7816622;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  header h1 { font-size: 1.1rem; font-weight: 700; color: var(--accent); letter-spacing: -0.02em; }
+  header .badge { background: var(--accent); color: #000; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+
+  .main-layout { display: flex; height: calc(100vh - 53px); }
+
+  /* ── LEFT CONTROLS ── */
+  .controls {
+    width: 420px; min-width: 420px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+
+  .section-title {
+    font-size: 0.7rem; font-weight: 700; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 6px;
+  }
+
+  .card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+
+  .mode-btns { display: flex; gap: 6px; }
+  .mode-btn {
+    flex: 1; padding: 7px; border: 1px solid var(--border); border-radius: 6px;
+    background: transparent; color: var(--text-muted);
+    font-family: 'Outfit', sans-serif; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  }
+  .mode-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+  .presets { display: flex; flex-direction: column; gap: 5px; }
+  .preset-btn {
+    padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px;
+    background: transparent; color: var(--text); font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem; cursor: pointer; text-align: left; transition: all 0.15s;
+  }
+  .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  textarea, input[type=text] {
+    width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;
+    padding: 8px; resize: vertical; outline: none; transition: border-color 0.15s;
+  }
+  textarea:focus, input[type=text]:focus { border-color: var(--accent); }
+  label { font-size: 0.78rem; color: var(--text-muted); display: block; margin-bottom: 4px; }
+
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  input[type=range] { flex: 1; accent-color: var(--accent); height: 4px; }
+  .slider-val { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--accent); min-width: 36px; text-align: right; }
+
+  .playback { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pb-btn {
+    flex: 1; min-width: 60px; padding: 8px 4px; border: 1px solid var(--border); border-radius: 6px;
+    background: transparent; color: var(--text); font-family: 'Outfit', sans-serif;
+    font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  }
+  .pb-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .pb-btn.play-btn:hover:not(:disabled) { background: var(--green); border-color: var(--green); color: #000; }
+  .pb-btn.pause-btn:hover:not(:disabled) { background: var(--orange); border-color: var(--orange); color: #000; }
+  .pb-btn.reset-btn:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: #fff; }
+  .pb-btn:disabled { opacity: 0.3; cursor: default; }
+
+  .status-bar { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; }
+  .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .status-idle .status-dot { background: var(--text-muted); }
+  .status-ready .status-dot { background: var(--blue); }
+  .status-playing .status-dot { background: var(--green); animation: pulse 1s infinite; }
+  .status-paused .status-dot { background: var(--orange); }
+  .status-done .status-dot { background: var(--purple); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .counters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .counter-box { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px; text-align: center; }
+  .counter-val { font-family: 'JetBrains Mono', monospace; font-size: 1.2rem; font-weight: 700; color: var(--accent); }
+  .counter-lbl { font-size: 0.65rem; color: var(--text-muted); margin-top: 2px; }
+
+  .pseudo { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; line-height: 1.7; }
+  .pseudo-line { display: flex; gap: 8px; padding: 2px 6px; border-radius: 4px; cursor: default; transition: background 0.15s; position: relative; }
+  .pseudo-line:hover { background: var(--highlight); }
+  .pseudo-line.active { background: var(--highlight); border-left: 2px solid var(--accent); }
+  .pseudo-line .ln { color: var(--text-muted); min-width: 18px; user-select: none; }
+  .pseudo-line .kw { color: var(--purple); }
+  .pseudo-line .fn { color: var(--blue); }
+  .pseudo-line .cm { color: var(--text-muted); }
+  .pseudo-line[data-tip]:hover::after {
+    content: attr(data-tip); position: absolute; left: 100%; top: 0; margin-left: 8px;
+    background: #1c2128; border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 10px; font-size: 0.7rem; color: var(--text); z-index: 10;
+    pointer-events: none; max-width: 260px; white-space: normal;
+  }
+
+  .step-box { background: var(--bg); border: 1px solid var(--accent); border-radius: 6px; padding: 10px; font-size: 0.78rem; min-height: 48px; line-height: 1.5; }
+  .step-box .val { color: var(--accent); font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+  .step-box .tw  { color: var(--yellow); font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+  .step-box .ok  { color: var(--green); font-weight: 700; }
+
+  .history-wrap { max-height: 150px; overflow-y: auto; border-radius: 6px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.7rem; }
+  th { background: var(--panel); color: var(--text-muted); padding: 5px 8px; text-align: left; position: sticky; top: 0; }
+  td { padding: 4px 8px; border-top: 1px solid var(--border); cursor: pointer; }
+  tr:hover td { background: var(--highlight); }
+  tr.active-row td { color: var(--accent); }
+
+  details { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  summary { padding: 10px 12px; cursor: pointer; font-size: 0.8rem; font-weight: 600; background: var(--bg); list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  summary::after { content: '▶'; font-size: 0.65rem; transition: transform 0.2s; }
+  details[open] summary::after { transform: rotate(90deg); }
+  .edu-body { padding: 12px; font-size: 0.78rem; line-height: 1.65; background: var(--bg); }
+  .edu-body p { margin-bottom: 8px; }
+  .key-concept { background: var(--highlight); border-left: 3px solid var(--accent); padding: 8px 10px; border-radius: 0 6px 6px 0; margin: 8px 0; font-size: 0.76rem; }
+  .overview-drop { margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg); }
+  .overview-body h4 { font-size: 0.8rem; color: var(--text); margin: 10px 0 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .overview-body ol, .overview-body ul { margin: 6px 0 10px 18px; }
+  .overview-body li { margin-bottom: 5px; }
+  .overview-metrics { background: var(--highlight); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin: 8px 0; font-size: 0.76rem; }
+
+  /* ── RIGHT VISUALIZATION ── */
+  .viz-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  .viz-header { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; color: var(--text-muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .legend-line { width: 18px; height: 3px; border-radius: 2px; }
+
+  #svg-container { flex: 1; overflow: auto; position: relative; background: var(--bg); }
+  svg#main-svg { display: block; }
+
+  .bottom-panels { height: 180px; border-top: 1px solid var(--border); display: flex; }
+  .bp { flex: 1; padding: 10px; overflow-y: auto; border-right: 1px solid var(--border); }
+  .bp:last-child { border-right: none; }
+  .panel-title { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
+
+  .bit-grid { display: flex; gap: 4px; flex-wrap: wrap; }
+  .bit-cell { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 4px 7px; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; text-align: center; min-width: 52px; }
+  .bit-cell .orig { color: var(--text-muted); font-size: 0.65rem; }
+  .bit-cell .rev  { color: var(--accent); font-weight: 700; }
+  .bit-cell .idx  { color: var(--blue); font-size: 0.65rem; }
+
+  .complexity-bar { margin: 4px 0; }
+  .complexity-label { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 3px; }
+  .bar-track { background: var(--panel); border-radius: 4px; height: 16px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 6px; font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; font-weight: 700; color: #000; transition: width 0.4s; }
+
+  @media (max-width: 980px) {
+    .main-layout { flex-direction: column; height: auto; }
+    .controls { width: 100%; min-width: unset; border-right: none; border-bottom: 1px solid var(--border); }
+    #svg-container { height: 500px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📡 Efficient FFT Circuits</h1>
+  <span class="badge">CLO-2 · Part 2</span>
+  <span style="margin-left:auto;font-size:0.75rem;color:var(--text-muted)">BSD 404 · Algorithms II · Spring 2026</span>
+</header>
+
+<div class="main-layout">
+
+  <!-- ═══════════════ LEFT CONTROLS ═══════════════ -->
+  <div class="controls">
+
+    <!-- SIZE SELECTOR -->
+    <div>
+      <div class="section-title">Circuit Size</div>
+      <div class="mode-btns">
+        <button class="mode-btn active" id="btn-n8"  onclick="setN(8)">n = 8</button>
+        <button class="mode-btn"        id="btn-n16" onclick="setN(16)">n = 16</button>
+      </div>
+    </div>
+
+    <!-- VIEW MODE -->
+    <div>
+      <div class="section-title">View Mode</div>
+      <div class="mode-btns">
+        <button class="mode-btn active" id="btn-circuit"   onclick="setView('circuit')">Circuit</button>
+        <button class="mode-btn"        id="btn-recursive" onclick="setView('recursive')">Recursive Compare</button>
+        <button class="mode-btn"        id="btn-bitrev"    onclick="setView('bitrev')">Bit-Reversal</button>
+      </div>
+    </div>
+
+    <!-- PRESETS -->
+    <div class="card">
+      <div class="section-title">Preset Input Signals</div>
+      <div class="presets">
+        <button class="preset-btn" onclick="loadPreset(0)">🔢 Preset 1 — All ones [1,1,1,1,…]</button>
+        <button class="preset-btn" onclick="loadPreset(1)">📈 Preset 2 — Ramp [0,1,2,3,…]</button>
+        <button class="preset-btn" onclick="loadPreset(2)">🌊 Preset 3 — Alternating [1,−1,1,−1,…]</button>
+        <button class="preset-btn" onclick="loadPreset(3)">🎵 Preset 4 — Single impulse [1,0,0,…]</button>
+      </div>
+    </div>
+
+    <!-- CUSTOM INPUT -->
+    <div class="card">
+      <div class="section-title">Custom Input Signal</div>
+      <label>Enter n real values separated by commas:</label>
+      <input type="text" id="custom-input" placeholder="1, 2, 3, 4, 5, 6, 7, 8">
+      <button class="preset-btn" style="margin-top:6px" onclick="loadCustom()">▶ Load Custom Signal</button>
+    </div>
+
+    <!-- SPEED -->
+    <div class="card">
+      <div class="section-title">Animation Speed</div>
+      <div class="slider-row">
+        <span style="font-size:0.72rem;color:var(--text-muted)">0.25x</span>
+        <input type="range" id="speed-slider" min="1" max="16" value="4" oninput="updateSpeed(this.value)">
+        <span style="font-size:0.72rem;color:var(--text-muted)">4x</span>
+        <span class="slider-val" id="speed-label">1x</span>
+      </div>
+    </div>
+
+    <!-- PLAYBACK -->
+    <div class="card">
+      <div class="section-title">Playback</div>
+      <div class="playback">
+        <button class="pb-btn" onclick="buildSteps()">Build Steps</button>
+        <button class="pb-btn" onclick="stepOnce()">Step ▶</button>
+        <button class="pb-btn play-btn" onclick="play()">Play ▶▶</button>
+        <button class="pb-btn pause-btn" onclick="pause()">Pause ⏸</button>
+        <button class="pb-btn reset-btn" onclick="reset()">Reset ↺</button>
+      </div>
+      <div class="status-bar" style="margin-top:8px">
+        <div id="status-display" class="status-idle">
+          <span class="status-dot"></span><span id="status-text">Idle</span>
+        </div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--text-muted)">
+          Step <span id="step-cur">0</span> / <span id="step-total">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- COUNTERS -->
+    <div class="card">
+      <div class="section-title">Live Operation Count</div>
+      <div class="counters">
+        <div class="counter-box">
+          <div class="counter-val" id="cnt-stage">0</div>
+          <div class="counter-lbl">Current Stage</div>
+        </div>
+        <div class="counter-box">
+          <div class="counter-val" id="cnt-butterflies">0</div>
+          <div class="counter-lbl">Butterflies Done</div>
+        </div>
+        <div class="counter-box">
+          <div class="counter-val" id="cnt-mults">0</div>
+          <div class="counter-lbl">Multiplications</div>
+        </div>
+        <div class="counter-box">
+          <div class="counter-val" id="cnt-adds">0</div>
+          <div class="counter-lbl">Additions</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP EXPLANATION -->
+    <div class="card">
+      <div class="section-title">Step Explanation</div>
+      <div class="step-box" id="step-explain">Load a preset signal, then click "Build Steps" to animate the FFT circuit.</div>
+    </div>
+
+    <!-- PSEUDOCODE -->
+    <div class="card">
+      <div class="section-title">Pseudocode — Iterative FFT (Bottom-Up)</div>
+      <div class="pseudo" id="pseudo">
+        <div class="pseudo-line" id="pl0" data-tip="Reorder input array using bit-reversal permutation"><span class="ln">1</span><span class="code"><span class="fn">Bit-Reverse-Copy</span>(a, A)  <span class="cm">// permute input</span></span></div>
+        <div class="pseudo-line" id="pl1" data-tip="n = length of input; log₂n = number of stages"><span class="ln">2</span><span class="code">n ← length(A),  log_n ← log₂n</span></div>
+        <div class="pseudo-line" id="pl2" data-tip="Loop over each stage s = 1, 2, ..., log₂n"><span class="ln">3</span><span class="code"><span class="kw">for</span> s ← 1 <span class="kw">to</span> log_n:</span></div>
+        <div class="pseudo-line" id="pl3" data-tip="At stage s, butterfly span is 2^s"><span class="ln">4</span><span class="code">&nbsp;&nbsp;m ← 2<sup>s</sup>  <span class="cm">// butterfly group size</span></span></div>
+        <div class="pseudo-line" id="pl4" data-tip="Principal twiddle factor ω_m = e^(−2πi/m)"><span class="ln">5</span><span class="code">&nbsp;&nbsp;ω_m ← e<sup>−2πi/m</sup>  <span class="cm">// twiddle base</span></span></div>
+        <div class="pseudo-line" id="pl5" data-tip="Loop over each group of butterflies at this stage"><span class="ln">6</span><span class="code">&nbsp;&nbsp;<span class="kw">for</span> k ← 0 <span class="kw">to</span> n−1 <span class="kw">step</span> m:</span></div>
+        <div class="pseudo-line" id="pl6" data-tip="ω starts at 1 (ω^0) and rotates for each butterfly in the group"><span class="ln">7</span><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;ω ← 1  <span class="cm">// current twiddle factor</span></span></div>
+        <div class="pseudo-line" id="pl7" data-tip="Loop over the m/2 butterfly pairs in this group"><span class="ln">8</span><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">for</span> j ← 0 <span class="kw">to</span> m/2 − 1:</span></div>
+        <div class="pseudo-line" id="pl8" data-tip="t = twiddle × lower value (the 'twist')"><span class="ln">9</span><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;t ← ω · A[k+j+m/2]  <span class="cm">// twiddle × bottom</span></span></div>
+        <div class="pseudo-line" id="pl9" data-tip="u = upper value of this butterfly pair"><span class="ln">10</span><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;u ← A[k+j]           <span class="cm">// top input</span></span></div>
+        <div class="pseudo-line" id="pl10" data-tip="Butterfly output top: u + t"><span class="ln">11</span><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;A[k+j]       ← u + t  <span class="cm">// butterfly top out</span></span></div>
+        <div class="pseudo-line" id="pl11" data-tip="Butterfly output bottom: u − t"><span class="ln">12</span><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;A[k+j+m/2]   ← u − t  <span class="cm">// butterfly bot out</span></span></div>
+        <div class="pseudo-line" id="pl12" data-tip="Rotate twiddle factor for next butterfly: ω = ω × ω_m"><span class="ln">13</span><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ω ← ω · ω_m          <span class="cm">// advance twiddle</span></span></div>
+        <div class="pseudo-line" id="pl13" data-tip="A now contains the DFT output X[0..n-1]"><span class="ln">14</span><span class="code"><span class="kw">return</span> A  <span class="cm">// X = DFT(a)</span></span></div>
+      </div>
+    </div>
+
+    <!-- HISTORY + OVERVIEW -->
+    <div class="card">
+      <div class="section-title">Step History (click to jump)</div>
+      <div class="history-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Stage</th><th>Butterfly</th><th>Twiddle ω^k</th></tr></thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+
+      <details open class="overview-drop">
+        <summary>📘 Overview of the Algorithm — FFT Circuits</summary>
+        <div class="edu-body overview-body">
+          <h4>Core Idea</h4>
+          <p>
+            The FFT circuit computes the Discrete Fourier Transform using a <strong>divide-and-conquer</strong>
+            structure flattened into stages of <strong>butterfly operations</strong>. This reduces work from
+            <strong>O(n²)</strong> to <strong>O(n log n)</strong>.
+          </p>
+
+          <h4>How It Works Step by Step</h4>
+          <ol>
+            <li>Start with the input signal of length <code>n</code>.</li>
+            <li>Reorder the inputs using <strong>bit-reversal</strong>.</li>
+            <li>Process the data in stages of increasing block size: 2, 4, 8, ..., n.</li>
+            <li>At each stage, apply butterfly operations to pairs of values.</li>
+            <li>Use <strong>twiddle factors</strong> to rotate and combine complex values correctly.</li>
+            <li>Repeat until all <code>log₂(n)</code> stages are complete.</li>
+            <li>The final array is the FFT output.</li>
+          </ol>
+
+          <h4>Complexity</h4>
+          <div class="overview-metrics">
+            <strong>Time:</strong> <code>O(n log n)</code><br>
+            <strong>Depth:</strong> <code>O(log n)</code> stages<br>
+            <strong>Space:</strong> typically <code>O(n)</code>
+          </div>
+
+          <h4>When to Use It</h4>
+          <ul>
+            <li>For fast frequency analysis of signals.</li>
+            <li>In DSP, audio, image processing, and communications.</li>
+            <li>When you need a much faster alternative to the naive DFT.</li>
+            <li>To demonstrate parallel circuit-style computation with butterflies.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+
+    <!-- EDUCATIONAL OVERVIEW -->
+    <details>
+      <summary>📖 How FFT Circuits Work (click to expand)</summary>
+      <div class="edu-body">
+        <p>The <strong>FFT circuit</strong> is the iterative form of the Cooley-Tukey FFT algorithm, visualized as a hardware-like network of gates.</p>
+        <div class="key-concept">
+          <strong>Key Idea:</strong> Instead of recursive calls, lay all the work out in a flat grid of stages. Each stage is a layer of independent butterfly operations that could run in parallel on hardware.
+        </div>
+        <p><strong>Butterfly operation:</strong> Takes inputs (a, b) and twiddle factor ω^k:</p>
+        <p style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;padding:6px 0">
+          top_out = a + ω^k · b<br>
+          bot_out = a − ω^k · b
+        </p>
+        <p><strong>Bit-reversal permutation:</strong> Before the circuit starts, inputs are reordered. Index i goes to position bit_reverse(i). This is required so the iterative algorithm mimics the recursive divide-and-conquer split correctly.</p>
+        <div class="key-concept">
+          <strong>Complexity:</strong><br>
+          • Gates (operations): O(n log n) = (n/2)·log₂n butterflies<br>
+          • Depth (parallel stages): O(log n) = log₂n stages<br>
+          • Each stage has exactly n/2 butterfly operations
+        </div>
+        <p><strong>Why O(log n) depth matters:</strong> On parallel hardware, all butterflies in a stage can run simultaneously, so the total time is proportional to the number of stages = log₂n, not n·log n.</p>
+      </div>
+    </details>
+
+    <!-- WORKED EXAMPLE -->
+    <details>
+      <summary>📝 Worked Example — n=4 FFT by Hand</summary>
+      <div class="edu-body">
+        <p><strong>Input:</strong> x = [1, 2, 3, 4], n=4, 2 stages</p>
+        <p><strong>Step 1 — Bit-reversal (2-bit indices):</strong><br>
+        0(00)→0, 1(01)→2, 2(10)→1, 3(11)→3<br>
+        Reordered: A = [1, 3, 2, 4]</p>
+        <p><strong>Stage 1 (m=2, ω₂ = e^(−πi) = −1):</strong><br>
+        Butterfly (A[0], A[1]): t=1·A[1]=3, u=A[0]=1 → A[0]=4, A[1]=−2<br>
+        Butterfly (A[2], A[3]): t=1·A[3]=4, u=A[2]=2 → A[2]=6, A[3]=−2</p>
+        <p><strong>Stage 2 (m=4, ω₄ = e^(−πi/2) = −i):</strong><br>
+        Butterfly (A[0], A[2]): t=1·6=6, u=4 → A[0]=10, A[2]=−2<br>
+        Butterfly (A[1], A[3]): t=(−i)·(−2)=2i, u=−2 → A[1]=−2+2i, A[3]=−2−2i</p>
+        <div class="key-concept"><strong>Result:</strong> X = [10, −2+2i, −2, −2−2i] ✓ (matches DFT formula)</div>
+      </div>
+    </details>
+
+  </div><!-- end .controls -->
+
+  <!-- ═══════════════ RIGHT VISUALIZATION ═══════════════ -->
+  <div class="viz-area">
+    <div class="viz-header">
+      <div class="legend">
+        <div class="legend-item"><div class="legend-line" style="background:#30363d"></div>Wire (unactivated)</div>
+        <div class="legend-item"><div class="legend-line" style="background:var(--accent)"></div>Active wire</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div>Butterfly gate</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>Completed stage</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div>Bit-reversed input</div>
+      </div>
+      <div id="mode-label" style="font-size:0.75rem;color:var(--accent);font-weight:700">FFT CIRCUIT — n=8</div>
+    </div>
+
+    <div id="svg-container">
+      <svg id="main-svg" viewBox="0 0 900 520" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%">
+        <text x="450" y="260" text-anchor="middle" fill="#8b949e" font-family="Outfit,sans-serif" font-size="14">
+          Load a preset signal, then click "Build Steps" to animate the FFT circuit
+        </text>
+      </svg>
+    </div>
+
+    <!-- BOTTOM: bit-reversal + complexity -->
+    <div class="bottom-panels">
+      <div class="bp">
+        <div class="panel-title">🔀 Bit-Reversal Permutation</div>
+        <div id="bitrev-panel" style="font-size:0.75rem;color:var(--text-muted)">Load a signal to see the bit-reversal table.</div>
+      </div>
+      <div class="bp">
+        <div class="panel-title">📊 Operation Complexity</div>
+        <div id="complexity-panel" style="font-size:0.75rem;color:var(--text-muted)">Load a signal to see complexity breakdown.</div>
+      </div>
+      <div class="bp">
+        <div class="panel-title">🔁 Recursive vs Iterative</div>
+        <div id="recursive-panel" style="font-size:0.75rem;color:var(--text-muted)">Load a signal to compare approaches.</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end .main-layout -->
+
+<script>
+// ════════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════════
+let state = {
+  n: 8,
+  view: 'circuit',
+  signal: [],
+  steps: [],
+  stepIndex: -1,
+  playing: false,
+  speed: 1,
+  timer: null,
+  status: 'idle',
+  logN: 3
+};
+
+const PRESETS = [
+  { label: 'All ones',     gen: n => Array(n).fill(1) },
+  { label: 'Ramp',         gen: n => Array.from({length:n},(_,i)=>i) },
+  { label: 'Alternating',  gen: n => Array.from({length:n},(_,i)=>i%2===0?1:-1) },
+  { label: 'Impulse',      gen: n => Array.from({length:n},(_,i)=>i===0?1:0) }
+];
+
+// ════════════════════════════════════════════════════════════════
+//  COMPLEX NUMBER HELPERS
+// ════════════════════════════════════════════════════════════════
+function C(re, im=0) { return {re, im}; }
+function cAdd(a,b) { return C(a.re+b.re, a.im+b.im); }
+function cSub(a,b) { return C(a.re-b.re, a.im-b.im); }
+function cMul(a,b) { return C(a.re*b.re - a.im*b.im, a.re*b.im + a.im*b.re); }
+function cStr(c, digits=2) {
+  const r = +c.re.toFixed(digits), i = +c.im.toFixed(digits);
+  if(i===0) return `${r}`;
+  if(r===0) return `${i}i`;
+  return `${r}${i>=0?'+':''}${i}i`;
+}
+function twiddle(k, m) {
+  // ω_m^k = e^(−2πik/m)
+  const angle = -2 * Math.PI * k / m;
+  return C(Math.cos(angle), Math.sin(angle));
+}
+
+// ════════════════════════════════════════════════════════════════
+//  BIT REVERSAL
+// ════════════════════════════════════════════════════════════════
+function bitReverse(x, bits) {
+  let r = 0;
+  for(let i=0;i<bits;i++) { r = (r<<1)|(x&1); x>>=1; }
+  return r;
+}
+function bitReversePermute(arr) {
+  const n = arr.length, bits = Math.log2(n);
+  const out = new Array(n);
+  for(let i=0;i<n;i++) out[bitReverse(i,bits)] = arr[i];
+  return out;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  STEP BUILDER — iterative FFT with full trace
+// ════════════════════════════════════════════════════════════════
+function buildSteps() {
+  if(state.signal.length === 0) { alert('Load a preset or custom signal first!'); return; }
+
+  reset(false);
+  const n = state.n;
+  const logN = Math.log2(n);
+  state.logN = logN;
+
+  const steps = [];
+  let A = state.signal.map(v => C(v));  // copy as complex
+
+  // Step 0: show bit-reversal
+  const permuted = bitReversePermute(A);
+  steps.push({
+    type: 'bitrev',
+    A: [...A],
+    permuted: [...permuted],
+    explain: `<span class="ok">Step 1 — Bit-Reversal Permutation</span><br>Reorder the <span class="val">${n}</span> input values by reversing the bits of each index. This is required before the iterative butterfly stages begin.`,
+    pseudo: [0]
+  });
+  A = permuted;
+
+  let totalButterflies = 0, totalMults = 0, totalAdds = 0;
+
+  // Stage s = 1 to logN
+  for(let s=1; s<=logN; s++) {
+    const m = 1 << s;           // 2^s
+    const halfM = m >> 1;
+    const wm = twiddle(1, m);   // ω_m
+
+    steps.push({
+      type: 'stage_start',
+      stage: s, m, logN,
+      A: A.map(x=>({...x})),
+      explain: `<span class="ok">Stage ${s} of ${logN}</span> — butterfly span = <span class="val">m=${m}</span>, group size = <span class="val">m/2=${halfM}</span> pairs. Twiddle base ω<sub>${m}</sub> = e<sup>−2πi/${m}</sup>.`,
+      pseudo: [2,3,4],
+      totalButterflies, totalMults, totalAdds, currentStage: s
+    });
+
+    let w = C(1, 0);  // ω^0 = 1
+    for(let j=0; j<halfM; j++) {
+      for(let k=0; k<n; k+=m) {
+        const topIdx = k+j, botIdx = k+j+halfM;
+        const u = {...A[topIdx]};
+        const t = cMul(w, A[botIdx]);
+        const newTop = cAdd(u, t);
+        const newBot = cSub(u, t);
+
+        totalButterflies++;
+        totalMults++;
+        totalAdds += 2;
+
+        steps.push({
+          type: 'butterfly',
+          stage: s, m, j, k,
+          topIdx, botIdx,
+          u: {...u}, t: {...t}, w: {...w},
+          newTop: {...newTop}, newBot: {...newBot},
+          A: A.map(x=>({...x})),
+          explain: `Stage <span class="val">${s}</span>, Butterfly #<span class="val">${totalButterflies}</span>: indices [<span class="val">${topIdx}</span>, <span class="val">${botIdx}</span>]<br>
+            u = <span class="val">${cStr(u)}</span>, ω^${j} = <span class="tw">${cStr(w)}</span>, t = ω·b = <span class="val">${cStr(t)}</span><br>
+            → top: u+t = <span class="ok">${cStr(newTop)}</span>, bot: u−t = <span class="ok">${cStr(newBot)}</span>`,
+          pseudo: [5,6,7,8,9,10,11,12],
+          totalButterflies, totalMults, totalAdds, currentStage: s
+        });
+
+        A[topIdx] = newTop;
+        A[botIdx] = newBot;
+      }
+      w = cMul(w, wm);  // advance twiddle
+    }
+
+    steps.push({
+      type: 'stage_done',
+      stage: s, logN,
+      A: A.map(x=>({...x})),
+      explain: `✅ Stage <span class="val">${s}/${logN}</span> complete. All <span class="val">${n/2}</span> butterflies done. Total butterflies so far: <span class="val">${totalButterflies}</span>.`,
+      pseudo: [2],
+      totalButterflies, totalMults, totalAdds, currentStage: s
+    });
+  }
+
+  steps.push({
+    type: 'done',
+    A: A.map(x=>({...x})),
+    explain: `✨ FFT complete! All <span class="val">${logN} stages</span> done, <span class="val">${totalButterflies}</span> butterflies total = O(n log n) = <span class="val">${n}×${logN}/2</span> operations. Output X is the DFT of the input signal.`,
+    pseudo: [13],
+    totalButterflies, totalMults, totalAdds, currentStage: logN
+  });
+
+  state.steps = steps;
+  document.getElementById('step-total').textContent = steps.length;
+  document.getElementById('step-cur').textContent = 0;
+  setStatus('ready');
+
+  renderCircuit(null);
+  updateBitRevPanel();
+  updateComplexityPanel();
+  updateRecursivePanel();
+}
+
+// ════════════════════════════════════════════════════════════════
+//  APPLY STEP
+// ════════════════════════════════════════════════════════════════
+function applyStep(idx) {
+  if(idx < 0 || idx >= state.steps.length) return;
+  state.stepIndex = idx;
+  document.getElementById('step-cur').textContent = idx+1;
+
+  const s = state.steps[idx];
+
+  // pseudocode highlight
+  document.querySelectorAll('.pseudo-line').forEach(l=>l.classList.remove('active'));
+  (s.pseudo||[]).forEach(n=>{ const el=document.getElementById('pl'+n); if(el) el.classList.add('active'); });
+
+  // explanation
+  document.getElementById('step-explain').innerHTML = s.explain;
+
+  // counters
+  document.getElementById('cnt-stage').textContent = s.currentStage||0;
+  document.getElementById('cnt-butterflies').textContent = s.totalButterflies||0;
+  document.getElementById('cnt-mults').textContent = s.totalMults||0;
+  document.getElementById('cnt-adds').textContent = s.totalAdds||0;
+
+  // render
+  renderCircuit(s);
+  addHistoryRow(idx, s);
+
+  if(s.type==='done') {
+    setStatus('done');
+    state.playing = false;
+    clearInterval(state.timer);
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+//  CIRCUIT RENDERING
+// ════════════════════════════════════════════════════════════════
+
+// Layout constants
+const SVG_W = 900, SVG_H = 520;
+const LEFT_PAD = 90, RIGHT_PAD = 60;
+const TOP_PAD = 50, BOT_PAD = 40;
+
+function nodeY(i, n) {
+  const usable = SVG_H - TOP_PAD - BOT_PAD;
+  return TOP_PAD + (i + 0.5) * usable / n;
+}
+
+function stageX(s, logN) {
+  const usable = SVG_W - LEFT_PAD - RIGHT_PAD;
+  return LEFT_PAD + s * usable / (logN + 1);
+}
+
+function renderCircuit(step) {
+  const svg = document.getElementById('main-svg');
+  const n = state.n;
+  const logN = state.logN || Math.log2(n);
+
+  svg.innerHTML = '';
+  svg.setAttribute('viewBox', `0 0 ${SVG_W} ${SVG_H}`);
+
+  const mk = (tag, attrs={}) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+    return el;
+  };
+  const text = (x,y,txt,fill,size,anchor,bold)=>{
+    const t = mk('text', {x,y,fill:fill||'var(--text)',
+      'font-family': size<=10 ? 'JetBrains Mono,monospace' : 'Outfit,sans-serif',
+      'font-size': size||12, 'text-anchor': anchor||'middle',
+      'font-weight': bold?'700':'400'});
+    t.textContent = txt; svg.appendChild(t); return t;
+  };
+
+  if(!state.signal.length) {
+    text(SVG_W/2, SVG_H/2, 'Load a preset signal, then click "Build Steps"', 'var(--text-muted)', 13);
+    return;
+  }
+
+  // Figure out which stages/butterflies are done vs active vs upcoming
+  let doneStages = new Set();
+  let activeButterfly = null; // {topIdx, botIdx, stage}
+  let activeStageFull = -1;
+
+  if(step) {
+    if(step.type==='stage_done' || step.type==='stage_start') {
+      for(let ss=1; ss < step.stage; ss++) doneStages.add(ss);
+      if(step.type==='stage_done') doneStages.add(step.stage);
+    }
+    if(step.type==='butterfly') {
+      for(let ss=1; ss < step.stage; ss++) doneStages.add(ss);
+      activeButterfly = { topIdx: step.topIdx, botIdx: step.botIdx, stage: step.stage };
+    }
+    if(step.type==='done') {
+      for(let ss=1; ss<=logN; ss++) doneStages.add(ss);
+    }
+  }
+
+  // — Input column labels —
+  const inputValues = step ? step.A || state.signal.map(v=>C(v)) : state.signal.map(v=>C(v));
+  const bits = Math.log2(n);
+
+  for(let i=0;i<n;i++) {
+    const y = nodeY(i, n);
+    const revIdx = bitReverse(i, bits);
+    const val = step && (step.type==='butterfly'||step.type==='stage_done'||step.type==='stage_start'||step.type==='done')
+                ? '' : (state.signal[revIdx]||0);
+
+    // Input dot
+    const dot = mk('circle',{cx:LEFT_PAD-10,cy:y,r:4,fill:'var(--purple)'});
+    svg.appendChild(dot);
+
+    // Index label
+    text(LEFT_PAD-28, y+4, `x[${i}]`, 'var(--text-muted)', 9, 'end');
+  }
+
+  // — Wires across all stages —
+  for(let i=0;i<n;i++) {
+    const y = nodeY(i, n);
+    const x0 = LEFT_PAD - 10;
+    const x1 = stageX(logN+1, logN);
+
+    // full horizontal wire
+    const wire = mk('line', {x1:x0, y1:y, x2:x1, y2:y,
+      stroke: doneStages.has(logN) ? 'var(--green)' : '#30363d',
+      'stroke-width': 1.5
+    });
+    svg.appendChild(wire);
+  }
+
+  // — Butterfly gates per stage —
+  for(let s=1; s<=logN; s++) {
+    const m = 1 << s;
+    const halfM = m >> 1;
+    const xS = stageX(s, logN);
+    const isDone = doneStages.has(s);
+    const stageColor = isDone ? 'var(--green)' : s === (activeButterfly?.stage||activeStageFull) ? 'var(--accent)' : '#30363d';
+
+    // Stage label
+    text(xS, TOP_PAD-20, `Stage ${s}`, stageColor, 10, 'middle', true);
+    text(xS, TOP_PAD-10, `m=${m}`, isDone?'var(--green)':'var(--text-muted)', 9, 'middle');
+
+    // Draw butterflies for this stage
+    let bfCount = 0;
+    for(let j=0; j<halfM; j++) {
+      for(let k=0; k<n; k+=m) {
+        const topIdx = k+j, botIdx = k+j+halfM;
+        const y1 = nodeY(topIdx, n);
+        const y2 = nodeY(botIdx, n);
+        const isActive = activeButterfly && activeButterfly.stage===s
+                         && activeButterfly.topIdx===topIdx && activeButterfly.botIdx===botIdx;
+        const gateColor = isDone ? 'var(--green)' : isActive ? 'var(--yellow)' : '#30363d';
+        const wireColor = isDone ? 'var(--green)' : isActive ? 'var(--accent)' : '#30363d';
+        const bfStroke = isDone ? 2.5 : isActive ? 3 : 1.5;
+
+        // Cross wires (butterfly shape)
+        const xL = xS - 14, xR = xS + 14;
+
+        // Top-top wire
+        svg.appendChild(mk('line',{x1:xL,y1:y1,x2:xR,y2:y1,stroke:wireColor,'stroke-width':bfStroke}));
+        // Bot-bot wire
+        svg.appendChild(mk('line',{x1:xL,y1:y2,x2:xR,y2:y2,stroke:wireColor,'stroke-width':bfStroke}));
+        // Cross: top-in to bot-out
+        svg.appendChild(mk('line',{x1:xL,y1:y1,x2:xR,y2:y2,stroke:gateColor,'stroke-width':isActive?2:1,'stroke-dasharray':isActive?'':'3,3'}));
+        // Cross: bot-in to top-out
+        svg.appendChild(mk('line',{x1:xL,y1:y2,x2:xR,y2:y1,stroke:gateColor,'stroke-width':isActive?2:1,'stroke-dasharray':isActive?'':'3,3'}));
+
+        // Butterfly gate box
+        const boxH = Math.abs(y2-y1)*0.55;
+        const bfBox = mk('rect',{x:xS-6, y:(y1+y2)/2-boxH/2,
+          width:12, height:boxH, rx:3,
+          fill: isActive?'#f7816633':isDone?'#3fb95022':'#21262d',
+          stroke: gateColor, 'stroke-width': isActive?2:1
+        });
+        svg.appendChild(bfBox);
+
+        // Twiddle factor label on active butterfly
+        if(isActive && step) {
+          const twAngle = -(2*Math.PI*j/m);
+          const twLabel = j===0 ? 'ω⁰=1' : `ω^${j}`;
+          const lbl = mk('text',{
+            x: xS+20, y: (y1+y2)/2+4,
+            fill:'var(--yellow)', 'font-family':'JetBrains Mono,monospace',
+            'font-size':9, 'font-weight':'700'
+          });
+          lbl.textContent = twLabel;
+          svg.appendChild(lbl);
+        }
+
+        // Show values on active butterfly
+        if(isActive && step && step.type==='butterfly') {
+          const showVal = (val, x, y, col) => {
+            const bg = mk('rect',{x:x-18,y:y-9,width:36,height:14,rx:3,fill:'#161b22',stroke:col,'stroke-width':0.5});
+            svg.appendChild(bg);
+            const t = mk('text',{x,y:y+3,fill:col,'font-family':'JetBrains Mono,monospace','font-size':8,'text-anchor':'middle'});
+            t.textContent = cStr(val,1); svg.appendChild(t);
+          };
+          showVal(step.u, xL-22, y1, 'var(--blue)');
+          showVal(step.newTop, xR+22, y1, 'var(--green)');
+          showVal(step.newBot, xR+22, y2, 'var(--green)');
+        }
+
+        bfCount++;
+      }
+    }
+  }
+
+  // — Output labels —
+  const outX = stageX(logN+1, logN) + 10;
+  const outVals = step && step.type==='done' ? step.A : null;
+  for(let i=0;i<n;i++) {
+    const y = nodeY(i, n);
+    const dot = mk('circle',{cx:outX-4,cy:y,r:4,fill: outVals?'var(--green)':'var(--text-muted)'});
+    svg.appendChild(dot);
+    if(outVals) {
+      const t = mk('text',{x:outX+8,y:y+4,fill:'var(--green)',
+        'font-family':'JetBrains Mono,monospace','font-size':8,'text-anchor':'start'});
+      t.textContent = `X[${i}]=${cStr(outVals[i],1)}`;
+      svg.appendChild(t);
+    } else {
+      text(outX+8, y+4, `X[${i}]`, 'var(--text-muted)', 9, 'start');
+    }
+  }
+
+  // — Complexity annotation —
+  const totalGates = (n/2)*logN;
+  text(SVG_W/2, SVG_H-8,
+    `n=${n}  |  Stages: log₂${n}=${logN}  |  Butterflies/stage: n/2=${n/2}  |  Total gates: (n/2)·log₂n = ${totalGates}  |  Depth: O(log n)=${logN}`,
+    'var(--text-muted)', 9, 'middle');
+}
+
+// ════════════════════════════════════════════════════════════════
+//  BOTTOM PANELS
+// ════════════════════════════════════════════════════════════════
+function updateBitRevPanel() {
+  const n = state.n, bits = Math.log2(n);
+  let html = '<div class="bit-grid">';
+  for(let i=0;i<n;i++) {
+    const rev = bitReverse(i, bits);
+    const origBin = i.toString(2).padStart(bits,'0');
+    const revBin  = rev.toString(2).padStart(bits,'0');
+    html += `<div class="bit-cell">
+      <div class="idx">x[${i}] → x[${rev}]</div>
+      <div class="orig">${origBin}</div>
+      <div style="font-size:0.65rem;color:var(--text-muted)">↓ flip bits</div>
+      <div class="rev">${revBin}</div>
+    </div>`;
+  }
+  html += '</div>';
+  document.getElementById('bitrev-panel').innerHTML = html;
+}
+
+function updateComplexityPanel() {
+  const n = state.n, logN = Math.log2(n);
+  const gates = (n/2)*logN;
+  const naive = n*n;
+  const pct_fft = Math.round(gates/naive*100);
+  document.getElementById('complexity-panel').innerHTML = `
+    <div class="complexity-bar">
+      <div class="complexity-label">Naive DFT: O(n²) = ${naive} operations</div>
+      <div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--red)">${naive} ops</div></div>
+    </div>
+    <div class="complexity-bar" style="margin-top:8px">
+      <div class="complexity-label">FFT Circuit: O(n log n) = ${gates} operations</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct_fft}%;background:var(--green)">${gates} ops</div></div>
+    </div>
+    <div style="margin-top:8px;font-size:0.72rem;color:var(--text-muted)">
+      Speedup: <span style="color:var(--accent);font-weight:700">${(naive/gates).toFixed(1)}×</span> faster than naive DFT<br>
+      Stages (depth): <span style="color:var(--blue)">${logN}</span> = log₂(${n})<br>
+      Butterflies/stage: <span style="color:var(--blue)">${n/2}</span> = n/2<br>
+      Total gates: <span style="color:var(--blue)">${gates}</span> = (n/2)·log₂n
+    </div>`;
+}
+
+function updateRecursivePanel() {
+  const n = state.n, logN = Math.log2(n);
+  document.getElementById('recursive-panel').innerHTML = `
+    <div style="font-size:0.74rem;line-height:1.65">
+      <strong style="color:var(--accent)">Recursive FFT:</strong><br>
+      • Divide: split into even/odd halves<br>
+      • Recur: T(n) = 2T(n/2) + O(n)<br>
+      • Result: T(n) = O(n log n) ✓<br><br>
+      <strong style="color:var(--green)">Iterative Circuit (this tool):</strong><br>
+      • Same math, laid flat in ${logN} stages<br>
+      • Each stage: ${n/2} independent butterflies<br>
+      • No recursion stack needed<br>
+      • Hardware-friendly: stages can run in parallel<br><br>
+      <span style="color:var(--text-muted)">Both produce identical output X = DFT(x). The circuit just reorganises the computation spatially.</span>
+    </div>`;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  HISTORY
+// ════════════════════════════════════════════════════════════════
+function addHistoryRow(idx, s) {
+  if(document.getElementById('hr-'+idx)) return;
+  const tbody = document.getElementById('history-body');
+  const tr = document.createElement('tr');
+  tr.id = 'hr-'+idx;
+  let stage='—', bf='—', tw='—';
+  if(s.type==='butterfly'){ stage=s.stage; bf=`[${s.topIdx},${s.botIdx}]`; tw=`ω^${s.j}`; }
+  if(s.type==='stage_start'){ stage=s.stage; bf='start'; }
+  if(s.type==='stage_done'){ stage=s.stage; bf='done ✅'; }
+  if(s.type==='bitrev'){ stage='0'; bf='bit-rev'; }
+  if(s.type==='done'){ stage='✨'; bf='complete'; }
+  tr.innerHTML = `<td>${idx+1}</td><td>${stage}</td><td style="font-family:'JetBrains Mono',monospace">${bf}</td><td style="color:var(--yellow)">${tw}</td>`;
+  tr.onclick = ()=>applyStep(idx);
+  tbody.appendChild(tr);
+  tbody.parentElement.scrollTop = tbody.parentElement.scrollHeight;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  PLAYBACK
+// ════════════════════════════════════════════════════════════════
+function stepOnce() {
+  if(state.steps.length===0){ alert('Click "Build Steps" first!'); return; }
+  if(state.stepIndex+1 < state.steps.length) applyStep(state.stepIndex+1);
+}
+function play() {
+  if(state.steps.length===0){ alert('Click "Build Steps" first!'); return; }
+  if(state.stepIndex+1 >= state.steps.length) return;
+  state.playing = true; setStatus('playing');
+  const interval = Math.max(150, 1400/state.speed);
+  state.timer = setInterval(()=>{
+    if(state.stepIndex+1 < state.steps.length) applyStep(state.stepIndex+1);
+    else { clearInterval(state.timer); state.playing=false; }
+  }, interval);
+}
+function pause() {
+  clearInterval(state.timer); state.playing=false;
+  if(state.status!=='done') setStatus('paused');
+}
+function reset(clearGraph=true) {
+  clearInterval(state.timer);
+  state.playing=false; state.steps=[]; state.stepIndex=-1;
+  ['cnt-stage','cnt-butterflies','cnt-mults','cnt-adds'].forEach(id=>document.getElementById(id).textContent='0');
+  document.getElementById('step-cur').textContent='0';
+  document.getElementById('step-total').textContent='0';
+  document.getElementById('step-explain').innerHTML='Click "Build Steps" to begin.';
+  document.getElementById('history-body').innerHTML='';
+  document.querySelectorAll('.pseudo-line').forEach(l=>l.classList.remove('active'));
+  if(clearGraph) renderCircuit(null);
+  setStatus('idle');
+}
+
+// ════════════════════════════════════════════════════════════════
+//  DATA LOADING
+// ════════════════════════════════════════════════════════════════
+function loadPreset(i) {
+  state.signal = PRESETS[i].gen(state.n);
+  document.getElementById('custom-input').value = state.signal.join(', ');
+  reset(false);
+  renderCircuit(null);
+  updateBitRevPanel(); updateComplexityPanel(); updateRecursivePanel();
+  document.getElementById('step-explain').innerHTML = `Preset "${PRESETS[i].label}" loaded: [${state.signal.join(', ')}]. Click "Build Steps" to animate.`;
+  setStatus('ready');
+}
+function loadCustom() {
+  const raw = document.getElementById('custom-input').value;
+  const vals = raw.split(',').map(v=>parseFloat(v.trim())).filter(v=>!isNaN(v));
+  const n = vals.length;
+  if(n<2 || (n & (n-1))!==0) { alert('Length must be a power of 2 (2, 4, 8, 16, ...)'); return; }
+  state.n = n; state.logN = Math.log2(n);
+  state.signal = vals;
+  // update buttons
+  document.getElementById('btn-n8').classList.toggle('active', n===8);
+  document.getElementById('btn-n16').classList.toggle('active', n===16);
+  reset(false);
+  renderCircuit(null);
+  updateBitRevPanel(); updateComplexityPanel(); updateRecursivePanel();
+  document.getElementById('step-explain').innerHTML = `Custom signal loaded: ${n} values. Click "Build Steps".`;
+  setStatus('ready');
+}
+function setN(n) {
+  state.n = n; state.logN = Math.log2(n);
+  document.getElementById('btn-n8').classList.toggle('active', n===8);
+  document.getElementById('btn-n16').classList.toggle('active', n===16);
+  document.getElementById('mode-label').textContent = `FFT CIRCUIT — n=${n}`;
+  // regenerate with same preset type if signal exists
+  if(state.signal.length>0) {
+    state.signal = state.signal.length===8 && n===16
+      ? [...state.signal,...state.signal]
+      : Array(n).fill(1);
+    document.getElementById('custom-input').value = state.signal.join(', ');
+  }
+  reset(true);
+  updateBitRevPanel(); updateComplexityPanel(); updateRecursivePanel();
+}
+function setView(v) {
+  state.view = v;
+  ['circuit','recursive','bitrev'].forEach(x=>{
+    document.getElementById('btn-'+x).classList.toggle('active', x===v);
+  });
+}
+function updateSpeed(v) {
+  state.speed = v/4;
+  document.getElementById('speed-label').textContent = state.speed+'x';
+  if(state.playing){ clearInterval(state.timer); play(); }
+}
+function setStatus(s) {
+  state.status = s;
+  const el = document.getElementById('status-display');
+  el.className = 'status-'+s;
+  document.getElementById('status-text').textContent = {idle:'Idle',ready:'Ready',playing:'Playing',paused:'Paused',done:'Done'}[s]||s;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════════
+setN(8);
+loadPreset(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chinese Remainder Theorem — Part 3</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg:      #0d1117;
+    --panel:   #161b22;
+    --border:  #30363d;
+    --accent:  #a5d6a7;
+    --blue:    #79c0ff;
+    --green:   #56d364;
+    --orange:  #d29922;
+    --red:     #f85149;
+    --purple:  #bc8cff;
+    --yellow:  #e3b341;
+    --teal:    #39d353;
+    --text:    #e6edf3;
+    --muted:   #8b949e;
+    --hl:      #a5d6a722;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Outfit', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 14px 24px; display: flex; align-items: center; gap: 16px;
+  }
+  header h1 { font-size: 1.1rem; font-weight: 700; color: var(--accent); letter-spacing: -0.02em; }
+  header .badge { background: var(--accent); color: #000; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+
+  .main-layout { display: flex; height: calc(100vh - 53px); }
+
+  /* CONTROLS */
+  .controls {
+    width: 420px; min-width: 420px; background: var(--panel);
+    border-right: 1px solid var(--border); overflow-y: auto;
+    padding: 16px; display: flex; flex-direction: column; gap: 14px;
+  }
+
+  .section-title { font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 6px; }
+  .card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+
+  .mode-btns { display: flex; gap: 6px; }
+  .mode-btn {
+    flex: 1; padding: 7px; border: 1px solid var(--border); border-radius: 6px;
+    background: transparent; color: var(--muted); font-family: 'Outfit',sans-serif;
+    font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  }
+  .mode-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+  .presets { display: flex; flex-direction: column; gap: 5px; }
+  .preset-btn {
+    padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px;
+    background: transparent; color: var(--text); font-family: 'Outfit',sans-serif;
+    font-size: 0.78rem; cursor: pointer; text-align: left; transition: all 0.15s;
+  }
+  .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .input-row { display: flex; gap: 8px; margin-bottom: 6px; align-items: center; }
+  .input-row label { font-size: 0.75rem; color: var(--muted); white-space: nowrap; min-width: 30px; }
+  input[type=number], input[type=text] {
+    flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-family: 'JetBrains Mono',monospace; font-size: 0.8rem;
+    padding: 6px 8px; outline: none; transition: border-color 0.15s;
+  }
+  input:focus { border-color: var(--accent); }
+
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  input[type=range] { flex: 1; accent-color: var(--accent); height: 4px; }
+  .slider-val { font-family: 'JetBrains Mono',monospace; font-size: 0.75rem; color: var(--accent); min-width: 36px; text-align: right; }
+
+  .playback { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pb-btn {
+    flex: 1; min-width: 60px; padding: 8px 4px; border: 1px solid var(--border); border-radius: 6px;
+    background: transparent; color: var(--text); font-family: 'Outfit',sans-serif;
+    font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  }
+  .pb-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .pb-btn.play-btn:hover:not(:disabled) { background: var(--green); border-color: var(--green); color: #000; }
+  .pb-btn.pause-btn:hover:not(:disabled) { background: var(--orange); border-color: var(--orange); color: #000; }
+  .pb-btn.reset-btn:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: #fff; }
+  .pb-btn:disabled { opacity: 0.3; cursor: default; }
+
+  .status-bar { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; }
+  .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .status-idle .status-dot   { background: var(--muted); }
+  .status-ready .status-dot  { background: var(--blue); }
+  .status-playing .status-dot{ background: var(--green); animation: pulse 1s infinite; }
+  .status-paused .status-dot { background: var(--orange); }
+  .status-done .status-dot   { background: var(--purple); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .counters { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .counter-box { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px; text-align: center; }
+  .counter-val { font-family: 'JetBrains Mono',monospace; font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+  .counter-lbl { font-size: 0.62rem; color: var(--muted); margin-top: 2px; }
+
+  .pseudo { font-family: 'JetBrains Mono',monospace; font-size: 0.72rem; line-height: 1.75; }
+  .pseudo-line { display: flex; gap: 8px; padding: 2px 6px; border-radius: 4px; cursor: default; transition: background 0.15s; position: relative; }
+  .pseudo-line:hover { background: var(--hl); }
+  .pseudo-line.active { background: var(--hl); border-left: 2px solid var(--accent); }
+  .pseudo-line .ln { color: var(--muted); min-width: 18px; user-select: none; }
+  .pseudo-line .kw { color: var(--purple); }
+  .pseudo-line .fn { color: var(--blue); }
+  .pseudo-line .cm { color: var(--muted); }
+  .pseudo-line[data-tip]:hover::after {
+    content: attr(data-tip); position: absolute; left: 100%; top: 0; margin-left: 8px;
+    background: #1c2128; border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 10px; font-size: 0.7rem; color: var(--text); z-index: 10;
+    pointer-events: none; max-width: 260px; white-space: normal;
+  }
+
+  .step-box { background: var(--bg); border: 1px solid var(--accent); border-radius: 6px; padding: 10px; font-size: 0.78rem; min-height: 56px; line-height: 1.6; }
+  .step-box .val { color: var(--accent); font-weight: 700; font-family: 'JetBrains Mono',monospace; }
+  .step-box .hi  { color: var(--yellow); font-weight: 700; font-family: 'JetBrains Mono',monospace; }
+  .step-box .ok  { color: var(--green); font-weight: 700; }
+  .step-box .eq  { color: var(--purple); font-weight: 700; font-family: 'JetBrains Mono',monospace; }
+
+  .history-wrap { max-height: 150px; overflow-y: auto; border-radius: 6px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.7rem; }
+  th { background: var(--panel); color: var(--muted); padding: 5px 8px; text-align: left; position: sticky; top: 0; }
+  td { padding: 4px 8px; border-top: 1px solid var(--border); cursor: pointer; }
+  tr:hover td { background: var(--hl); }
+  tr.active-row td { color: var(--accent); }
+
+  details { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  summary { padding: 10px 12px; cursor: pointer; font-size: 0.8rem; font-weight: 600; background: var(--bg); list-style: none; display: flex; justify-content: space-between; }
+  summary::after { content: '▶'; font-size: 0.65rem; transition: transform 0.2s; }
+  details[open] summary::after { transform: rotate(90deg); }
+  .edu-body { padding: 12px; font-size: 0.78rem; line-height: 1.65; background: var(--bg); }
+  .edu-body p { margin-bottom: 8px; }
+  .key-concept { background: var(--hl); border-left: 3px solid var(--accent); padding: 8px 10px; border-radius: 0 6px 6px 0; margin: 8px 0; font-size: 0.76rem; }
+  .overview-drop { margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg); }
+  .overview-body h4 { font-size: 0.8rem; color: var(--text); margin: 10px 0 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .overview-body ol, .overview-body ul { margin: 6px 0 10px 18px; }
+  .overview-body li { margin-bottom: 5px; }
+  .overview-metrics { background: var(--hl); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin: 8px 0; font-size: 0.76rem; }
+
+  /* VIZ */
+  .viz-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .viz-header { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; color: var(--muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  #svg-container { flex: 1; overflow: auto; position: relative; }
+  svg#main-svg { display: block; width: 100%; height: 100%; }
+
+  .bottom-panels { height: 190px; border-top: 1px solid var(--border); display: flex; }
+  .bp { flex: 1; padding: 10px; overflow-y: auto; border-right: 1px solid var(--border); font-size: 0.74rem; }
+  .bp:last-child { border-right: none; }
+  .panel-title { font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
+
+  /* number line */
+  .nl-wrap { margin: 6px 0; }
+  .nl-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 3px; }
+  .nl-track { position: relative; height: 24px; background: var(--panel); border-radius: 4px; overflow: hidden; }
+  .nl-tick { position: absolute; top: 0; height: 100%; width: 2px; background: var(--border); }
+  .nl-tick.solution { background: var(--green); z-index: 2; }
+  .nl-tick.residue  { background: var(--accent); z-index: 1; opacity: 0.7; }
+  .nl-tick-label { position: absolute; top: 5px; font-size: 0.6rem; color: var(--muted); transform: translateX(-50%); }
+
+  /* RSA panel */
+  .rsa-box { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-top: 6px; font-size: 0.72rem; line-height: 1.65; }
+  .rsa-box .eq { color: var(--purple); font-family: 'JetBrains Mono',monospace; font-weight: 700; }
+  .rsa-box .ok { color: var(--green); font-weight: 700; }
+
+  /* verification badges */
+  .verify-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .verify-badge { padding: 3px 8px; border-radius: 12px; font-size: 0.68rem; font-weight: 700; font-family: 'JetBrains Mono',monospace; }
+  .verify-ok  { background: #1a3a1e; color: var(--green); border: 1px solid var(--green); }
+  .verify-bad { background: #3a1a1a; color: var(--red);   border: 1px solid var(--red); }
+
+  @media (max-width: 980px) {
+    .main-layout { flex-direction: column; height: auto; }
+    .controls { width: 100%; min-width: unset; border-right: none; border-bottom: 1px solid var(--border); }
+    #svg-container { height: 480px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔢 Chinese Remainder Theorem</h1>
+  <span class="badge">CLO-3 · Part 3</span>
+  <span style="margin-left:auto;font-size:0.75rem;color:var(--muted)">BSD 404 · Algorithms II · Spring 2026</span>
+</header>
+
+<div class="main-layout">
+
+  <!-- ═══ LEFT CONTROLS ═══ -->
+  <div class="controls">
+
+    <!-- MODE -->
+    <div>
+      <div class="section-title">View Mode</div>
+      <div class="mode-btns">
+        <button class="mode-btn active" id="btn-crt" onclick="setMode('crt')">CRT Construction</button>
+        <button class="mode-btn" id="btn-rsa" onclick="setMode('rsa')">RSA-CRT Speedup</button>
+      </div>
+    </div>
+
+    <!-- PRESETS -->
+    <div class="card">
+      <div class="section-title">Preset Examples</div>
+      <div class="presets">
+        <button class="preset-btn" onclick="loadPreset(0)">📦 Preset 1 — x≡2(mod 3), x≡3(mod 5), x≡2(mod 7)</button>
+        <button class="preset-btn" onclick="loadPreset(1)">📦 Preset 2 — x≡1(mod 4), x≡2(mod 5), x≡3(mod 7)</button>
+        <button class="preset-btn" onclick="loadPreset(2)">📦 Preset 3 — x≡0(mod 3), x≡1(mod 4), x≡6(mod 11)</button>
+        <button class="preset-btn" onclick="loadPreset(3)">🔐 RSA Example — p=61, q=53, e=17, m=65</button>
+      </div>
+    </div>
+
+    <!-- CUSTOM INPUT -->
+    <div class="card">
+      <div class="section-title">Custom System of Congruences</div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-bottom:8px">Enter x ≡ aᵢ (mod nᵢ) — up to 4 rows. Moduli must be pairwise coprime.</div>
+      <div id="custom-rows"></div>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <button class="preset-btn" onclick="addRow()" style="flex:1">+ Add Row</button>
+        <button class="preset-btn" onclick="loadCustom()" style="flex:1;border-color:var(--accent);color:var(--accent)">▶ Load</button>
+      </div>
+    </div>
+
+    <!-- SPEED -->
+    <div class="card">
+      <div class="section-title">Animation Speed</div>
+      <div class="slider-row">
+        <span style="font-size:0.72rem;color:var(--muted)">0.25x</span>
+        <input type="range" id="speed-slider" min="1" max="16" value="4" oninput="updateSpeed(this.value)">
+        <span style="font-size:0.72rem;color:var(--muted)">4x</span>
+        <span class="slider-val" id="speed-label">1x</span>
+      </div>
+    </div>
+
+    <!-- PLAYBACK -->
+    <div class="card">
+      <div class="section-title">Playback</div>
+      <div class="playback">
+        <button class="pb-btn" onclick="buildSteps()">Build Steps</button>
+        <button class="pb-btn" onclick="stepOnce()">Step ▶</button>
+        <button class="pb-btn play-btn" onclick="play()">Play ▶▶</button>
+        <button class="pb-btn pause-btn" onclick="pause()">Pause ⏸</button>
+        <button class="pb-btn reset-btn" onclick="reset()">Reset ↺</button>
+      </div>
+      <div class="status-bar" style="margin-top:8px">
+        <div id="status-display" class="status-idle">
+          <span class="status-dot"></span><span id="status-text">Idle</span>
+        </div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--muted)">
+          Step <span id="step-cur">0</span> / <span id="step-total">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- COUNTERS -->
+    <div class="card">
+      <div class="section-title">Live Computation</div>
+      <div class="counters">
+        <div class="counter-box"><div class="counter-val" id="cnt-N">—</div><div class="counter-lbl">N = ∏nᵢ</div></div>
+        <div class="counter-box"><div class="counter-val" id="cnt-x">—</div><div class="counter-lbl">Solution x</div></div>
+        <div class="counter-box"><div class="counter-val" id="cnt-ops">0</div><div class="counter-lbl">GCD Steps</div></div>
+      </div>
+    </div>
+
+    <!-- STEP EXPLANATION -->
+    <div class="card">
+      <div class="section-title">Step Explanation</div>
+      <div class="step-box" id="step-explain">Load a preset or enter a custom system, then click "Build Steps".</div>
+    </div>
+
+    <!-- PSEUDOCODE -->
+    <div class="card">
+      <div class="section-title">Pseudocode — CRT Construction</div>
+      <div class="pseudo">
+        <div class="pseudo-line" id="pl0" data-tip="Compute N = product of all moduli"><span class="ln">1</span><span class="code">N ← n₁ · n₂ · … · nₖ</span></div>
+        <div class="pseudo-line" id="pl1" data-tip="Loop over each congruence aᵢ mod nᵢ"><span class="ln">2</span><span class="code"><span class="kw">for</span> i ← 1 <span class="kw">to</span> k:</span></div>
+        <div class="pseudo-line" id="pl2" data-tip="Nᵢ is N divided by nᵢ — the product of all other moduli"><span class="ln">3</span><span class="code">&nbsp;&nbsp;Nᵢ ← N / nᵢ  <span class="cm">// all moduli except nᵢ</span></span></div>
+        <div class="pseudo-line" id="pl3" data-tip="Use Extended Euclidean to find Mᵢ = Nᵢ⁻¹ mod nᵢ"><span class="ln">4</span><span class="code">&nbsp;&nbsp;Mᵢ ← <span class="fn">ExtEuclid</span>(Nᵢ, nᵢ)  <span class="cm">// Nᵢ·Mᵢ ≡ 1 (mod nᵢ)</span></span></div>
+        <div class="pseudo-line" id="pl4" data-tip="Each term aᵢ·Nᵢ·Mᵢ contributes to the final sum"><span class="ln">5</span><span class="code">&nbsp;&nbsp;term ← aᵢ · Nᵢ · Mᵢ</span></div>
+        <div class="pseudo-line" id="pl5" data-tip="Sum all terms — x will satisfy all congruences"><span class="ln">6</span><span class="code">x ← (Σ aᵢ · Nᵢ · Mᵢ) mod N</span></div>
+        <div class="pseudo-line" id="pl6" data-tip="x is the unique solution modulo N"><span class="ln">7</span><span class="code"><span class="kw">return</span> x  <span class="cm">// unique solution mod N</span></span></div>
+      </div>
+      <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px">
+        <div class="section-title">Extended Euclidean Algorithm</div>
+        <div class="pseudo">
+          <div class="pseudo-line" id="pl7" data-tip="Base case: gcd(a,0) = a, coefficients are (1,0)"><span class="ln">E1</span><span class="code"><span class="kw">if</span> b = 0: <span class="kw">return</span> (a, 1, 0)</span></div>
+          <div class="pseudo-line" id="pl8" data-tip="Recursive call with (b, a mod b)"><span class="ln">E2</span><span class="code">(g,x₁,y₁) ← <span class="fn">ExtEuclid</span>(b, a mod b)</span></div>
+          <div class="pseudo-line" id="pl9" data-tip="Back-substitute to find new Bezout coefficients"><span class="ln">E3</span><span class="code"><span class="kw">return</span> (g, y₁, x₁ − ⌊a/b⌋·y₁)</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTORY + OVERVIEW -->
+    <div class="card">
+      <div class="section-title">Step History (click to jump)</div>
+      <div class="history-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Phase</th><th>Value</th><th>Result</th></tr></thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+
+      <details open class="overview-drop">
+        <summary>📘 Overview of the Algorithm — CRT</summary>
+        <div class="edu-body overview-body">
+          <h4>Core Idea</h4>
+          <p>
+            The <strong>Chinese Remainder Theorem</strong> combines several congruences
+            <code>x ≡ aᵢ (mod nᵢ)</code> into one unique solution modulo
+            <code>N = n₁n₂...nₖ</code>, as long as the moduli are <strong>pairwise coprime</strong>.
+          </p>
+
+          <h4>How It Works Step by Step</h4>
+          <ol>
+            <li>Compute <code>N = n₁ × n₂ × ... × nₖ</code>.</li>
+            <li>For each congruence, compute <code>Nᵢ = N / nᵢ</code>.</li>
+            <li>Find the modular inverse <code>Mᵢ = Nᵢ⁻¹ mod nᵢ</code>.</li>
+            <li>Build each contribution term <code>aᵢNᵢMᵢ</code>.</li>
+            <li>Add all terms together.</li>
+            <li>Reduce the final sum modulo <code>N</code>.</li>
+            <li>The result is the unique solution <code>x mod N</code>.</li>
+          </ol>
+
+          <h4>Complexity</h4>
+          <div class="overview-metrics">
+            <strong>Time:</strong> about <code>O(k log M)</code> using Extended Euclidean inverses<br>
+            <strong>Space:</strong> <code>O(k)</code><br>
+            <strong>Requirement:</strong> all moduli must be pairwise coprime
+          </div>
+
+          <h4>When to Use It</h4>
+          <ul>
+            <li>When solving simultaneous modular equations.</li>
+            <li>In cryptography, especially <strong>RSA-CRT</strong>.</li>
+            <li>For modular arithmetic optimization and reconstruction problems.</li>
+            <li>To combine smaller modular results into one global answer.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+
+    <!-- EDUCATIONAL -->
+    <details>
+      <summary>📖 What is CRT? (click to expand)</summary>
+      <div class="edu-body">
+        <p>The <strong>Chinese Remainder Theorem (CRT)</strong> says: if you have a system of congruences where all moduli are pairwise coprime (share no common factors), there is exactly one solution modulo N = n₁·n₂·…·nₖ.</p>
+        <div class="key-concept">
+          <strong>Pairwise coprime</strong> means gcd(nᵢ, nⱼ) = 1 for all i ≠ j.<br>
+          Example: 3, 5, 7 are pairwise coprime. But 4 and 6 are NOT (gcd=2).
+        </div>
+        <p><strong>The construction uses 3 quantities per congruence:</strong></p>
+        <p><strong>Nᵢ</strong> = N / nᵢ — the product of all moduli except nᵢ.<br>
+        <strong>Mᵢ</strong> = Nᵢ⁻¹ mod nᵢ — the modular inverse of Nᵢ, found via Extended Euclidean.<br>
+        <strong>term</strong> = aᵢ · Nᵢ · Mᵢ — the contribution of the i-th congruence.</p>
+        <div class="key-concept">
+          <strong>Why it works:</strong> Each term aᵢ·Nᵢ·Mᵢ ≡ aᵢ (mod nᵢ) but ≡ 0 (mod nⱼ) for j≠i, because Nⱼ contains nᵢ as a factor. So summing them gives x ≡ aᵢ for each i.
+        </div>
+        <p><strong>RSA-CRT speedup:</strong> RSA decryption requires computing m^d mod n. CRT splits this into two smaller computations mod p and mod q (where n=pq), then combines — about 4× faster.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>📝 Worked Example — by Hand</summary>
+      <div class="edu-body" id="worked-example">
+        <p>Load a preset to see a worked example here.</p>
+      </div>
+    </details>
+
+  </div><!-- end controls -->
+
+  <!-- ═══ RIGHT VISUALIZATION ═══ -->
+  <div class="viz-area">
+    <div class="viz-header">
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Residue (aᵢ mod nᵢ)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>Solution x</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div>Active computation</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div>Current term</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>Verified ✓</div>
+      </div>
+      <div id="mode-label" style="font-size:0.75rem;color:var(--accent);font-weight:700">CRT CONSTRUCTION</div>
+    </div>
+
+    <div id="svg-container">
+      <svg id="main-svg" viewBox="0 0 860 480" preserveAspectRatio="xMidYMid meet">
+        <text x="430" y="240" text-anchor="middle" fill="#8b949e" font-family="Outfit,sans-serif" font-size="14">
+          Load a preset or custom system, then click "Build Steps"
+        </text>
+      </svg>
+    </div>
+
+    <!-- BOTTOM PANELS -->
+    <div class="bottom-panels">
+      <div class="bp">
+        <div class="panel-title">📏 Number Lines</div>
+        <div id="numline-panel" style="color:var(--muted)">Load a system to see number lines.</div>
+      </div>
+      <div class="bp">
+        <div class="panel-title">✅ Solution Verification</div>
+        <div id="verify-panel" style="color:var(--muted)">Run the algorithm to verify.</div>
+      </div>
+      <div class="bp">
+        <div class="panel-title">🔐 RSA-CRT Comparison</div>
+        <div id="rsa-panel" style="color:var(--muted)">Switch to RSA mode or see note below.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════
+let state = {
+  mode: 'crt',
+  congruences: [],   // [{a, n}]
+  steps: [],
+  stepIndex: -1,
+  playing: false,
+  speed: 1,
+  timer: null,
+  status: 'idle',
+  solution: null,
+  N: null
+};
+
+const PRESETS = [
+  { congs: [{a:2,n:3},{a:3,n:5},{a:2,n:7}] },
+  { congs: [{a:1,n:4},{a:2,n:5},{a:3,n:7}] },
+  { congs: [{a:0,n:3},{a:1,n:4},{a:6,n:11}] },
+  { rsa: true, p:61, q:53, e:17, m:65 }
+];
+
+// ════════════════════════════════════════════════════════════
+//  MATH HELPERS
+// ════════════════════════════════════════════════════════════
+function gcd(a, b) { while(b) { [a,b]=[b,a%b]; } return a; }
+
+function extGcd(a, b) {
+  // returns {g, x, y} such that a*x + b*y = g = gcd(a,b)
+  // also returns full trace for animation
+  const trace = [];
+  let old_r=a, r=b, old_s=1, s=0, old_t=0, t=1;
+  while(r!==0) {
+    const q = Math.floor(old_r/r);
+    trace.push({q, r:old_r, old_r:r, s:old_s, t:old_t});
+    [old_r,r]=[r,old_r-q*r];
+    [old_s,s]=[s,old_s-q*s];
+    [old_t,t]=[t,old_t-q*t];
+  }
+  return {g:old_r, x:old_s, y:old_t, trace};
+}
+
+function modInverse(a, m) {
+  // returns a^{-1} mod m
+  const {g, x} = extGcd(a, m);
+  if(g!==1) return null; // no inverse
+  return ((x % m) + m) % m;
+}
+
+function modPow(base, exp, mod) {
+  let result = 1n;
+  base = BigInt(base); exp = BigInt(exp); mod = BigInt(mod);
+  base = base % mod;
+  while(exp > 0n) {
+    if(exp % 2n === 1n) result = result * base % mod;
+    exp = exp / 2n;
+    base = base * base % mod;
+  }
+  return Number(result);
+}
+
+function isPairwiseCoprime(ns) {
+  for(let i=0;i<ns.length;i++)
+    for(let j=i+1;j<ns.length;j++)
+      if(gcd(ns[i],ns[j])!==1) return false;
+  return true;
+}
+
+// ════════════════════════════════════════════════════════════
+//  STEP BUILDER — CRT
+// ════════════════════════════════════════════════════════════
+function buildSteps() {
+  if(state.congruences.length < 2) { alert('Need at least 2 congruences!'); return; }
+  const ns = state.congruences.map(c=>c.n);
+  if(!isPairwiseCoprime(ns)) { alert('Moduli must be pairwise coprime!\n(gcd of each pair = 1)'); return; }
+
+  reset(false);
+  const congs = state.congruences;
+  const k = congs.length;
+  const N = congs.reduce((p,c)=>p*c.n, 1);
+  state.N = N;
+  document.getElementById('cnt-N').textContent = N;
+
+  const steps = [];
+  let totalOps = 0;
+
+  // Step 0: setup
+  steps.push({
+    type:'setup', N, congs,
+    explain:`<span class="ok">System loaded:</span> ${k} congruences. Computing N = ${congs.map(c=>`<span class="val">${c.n}</span>`).join(' × ')} = <span class="val">${N}</span>. Moduli are pairwise coprime ✓`,
+    pseudo:[0], phase:'Setup', val:`N=${N}`
+  });
+
+  const Ni_arr=[], Mi_arr=[], term_arr=[];
+
+  for(let i=0;i<k;i++) {
+    const {a,n} = congs[i];
+    const Ni = N/n;
+    Ni_arr.push(Ni);
+
+    // Step: compute Ni
+    steps.push({
+      type:'compute_Ni', i, a, n, Ni, N,
+      explain:`<span class="ok">Congruence ${i+1}:</span> x ≡ <span class="val">${a}</span> (mod <span class="val">${n}</span>)<br>N<sub>${i+1}</sub> = N/n<sub>${i+1}</sub> = <span class="val">${N}</span>/<span class="val">${n}</span> = <span class="hi">${Ni}</span>`,
+      pseudo:[1,2], phase:`N${i+1}`, val:`N${i+1}=${Ni}`, activeIdx:i
+    });
+
+    // Extended Euclidean trace
+    const ee = extGcd(Ni, n);
+    const Mi = ((ee.x % n) + n) % n;
+    Mi_arr.push(Mi);
+    totalOps += ee.trace.length;
+
+    // Step: Extended Euclidean
+    steps.push({
+      type:'ext_euclid', i, Ni, n, Mi, trace:ee.trace, g:ee.g, x:ee.x,
+      explain:`<span class="ok">Extended Euclidean:</span> find M<sub>${i+1}</sub> = N<sub>${i+1}</sub>⁻¹ mod n<sub>${i+1}</sub><br>
+        <span class="fn">ExtGcd</span>(<span class="val">${Ni}</span>, <span class="val">${n}</span>) → gcd=<span class="val">${ee.g}</span>, coefficient=<span class="val">${ee.x}</span><br>
+        M<sub>${i+1}</sub> = <span class="val">${ee.x}</span> mod <span class="val">${n}</span> = <span class="hi">${Mi}</span>
+        <br><small style="color:var(--muted)">Verify: ${Ni}×${Mi} mod ${n} = ${(Ni*Mi)%n} = 1 ✓</small>`,
+      pseudo:[3,7,8,9], phase:`M${i+1}`, val:`M${i+1}=${Mi}`, activeIdx:i
+    });
+
+    // Step: compute term
+    const term = a * Ni * Mi;
+    term_arr.push(term);
+
+    steps.push({
+      type:'compute_term', i, a, Ni, Mi, term,
+      explain:`<span class="ok">Term ${i+1}:</span> a<sub>${i+1}</sub>·N<sub>${i+1}</sub>·M<sub>${i+1}</sub> = <span class="val">${a}</span>×<span class="val">${Ni}</span>×<span class="val">${Mi}</span> = <span class="hi">${term}</span>`,
+      pseudo:[4], phase:`term${i+1}`, val:`${a}×${Ni}×${Mi}=${term}`, activeIdx:i
+    });
+
+    document.getElementById('cnt-ops').textContent = totalOps;
+  }
+
+  // Step: sum & mod
+  const rawSum = term_arr.reduce((s,t)=>s+t, 0);
+  const x = ((rawSum % N) + N) % N;
+  state.solution = x;
+  document.getElementById('cnt-x').textContent = x;
+
+  steps.push({
+    type:'sum', term_arr, rawSum, N, x,
+    explain:`<span class="ok">Sum all terms:</span> ${term_arr.map((t,i)=>`<span class="val">${t}</span>`).join(' + ')} = <span class="hi">${rawSum}</span><br>
+      x = <span class="hi">${rawSum}</span> mod <span class="val">${N}</span> = <span class="eq">${x}</span>`,
+    pseudo:[5], phase:'Sum', val:`x=${x}`
+  });
+
+  // Step: verify
+  const verifies = congs.map(({a,n})=>({ok: x%n===a, a, n, rem: x%n}));
+  steps.push({
+    type:'verify', x, verifies, N,
+    explain:`<span class="ok">✨ Solution: x = <span class="eq">${x}</span></span> (unique mod <span class="val">${N}</span>)<br>
+      ${verifies.map(v=>`${x} mod ${v.n} = <span class="${v.ok?'ok':'val'}">${v.rem}</span> ${v.ok?'✓':'✗'}`).join(' &nbsp;|&nbsp; ')}`,
+    pseudo:[6], phase:'Done', val:`x=${x} ✓`
+  });
+
+  state.steps = steps;
+  document.getElementById('step-total').textContent = steps.length;
+  document.getElementById('step-cur').textContent = 0;
+  setStatus('ready');
+
+  renderCRT(null);
+  renderNumberLines(null);
+  renderVerify(null);
+  updateWorkedExample(congs, N, Ni_arr, Mi_arr, term_arr, x);
+  renderRSAPanel();
+}
+
+// ════════════════════════════════════════════════════════════
+//  APPLY STEP
+// ════════════════════════════════════════════════════════════
+function applyStep(idx) {
+  if(idx<0||idx>=state.steps.length) return;
+  state.stepIndex = idx;
+  document.getElementById('step-cur').textContent = idx+1;
+
+  const s = state.steps[idx];
+  document.querySelectorAll('.pseudo-line').forEach(l=>l.classList.remove('active'));
+  (s.pseudo||[]).forEach(n=>{ const el=document.getElementById('pl'+n); if(el) el.classList.add('active'); });
+  document.getElementById('step-explain').innerHTML = s.explain;
+
+  renderCRT(s);
+  renderNumberLines(s);
+  if(s.type==='verify'||s.type==='sum') renderVerify(s);
+  addHistoryRow(idx, s);
+
+  if(s.type==='verify') { setStatus('done'); state.playing=false; clearInterval(state.timer); }
+}
+
+// ════════════════════════════════════════════════════════════
+//  SVG RENDERING — MAIN CIRCUIT
+// ════════════════════════════════════════════════════════════
+const W=860, H=480;
+
+function mk(tag, attrs={}) {
+  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+  return el;
+}
+function svgText(svg,x,y,txt,fill,size,anchor,bold,mono) {
+  const t=mk('text',{x,y,fill:fill||'var(--text)',
+    'font-family': mono?'JetBrains Mono,monospace':'Outfit,sans-serif',
+    'font-size':size||12,'text-anchor':anchor||'middle','font-weight':bold?'700':'400'});
+  t.textContent=txt; svg.appendChild(t); return t;
+}
+function svgRect(svg,x,y,w,h,fill,stroke,sw,rx) {
+  const r=mk('rect',{x,y,width:w,height:h,fill:fill||'transparent',stroke:stroke||'none','stroke-width':sw||1,rx:rx||0});
+  svg.appendChild(r); return r;
+}
+
+function renderCRT(step) {
+  const svg = document.getElementById('main-svg');
+  svg.innerHTML='';
+
+  const congs = state.congruences;
+  if(!congs.length) {
+    svgText(svg,W/2,H/2,'Load a system and click "Build Steps"','var(--muted)',13);
+    return;
+  }
+
+  const k=congs.length, N=state.N||congs.reduce((p,c)=>p*c.n,1);
+
+  // ── Column positions
+  const cols = { setup:60, Ni:200, ee:380, term:550, sum:700, sol:820 };
+  const rowH = Math.min(90, (H-80)/k);
+  const TOP = 60;
+
+  // ── Header row
+  const headers = [['System',cols.setup],['Nᵢ=N/nᵢ',cols.Ni],['Mᵢ (Ext.Euclid)',cols.ee],['aᵢ·Nᵢ·Mᵢ',cols.term],['Sum mod N',cols.sum],['x',cols.sol]];
+  headers.forEach(([txt,x])=>{
+    svgRect(svg,x-38,14,76,22,'var(--panel)','var(--border)',1,4);
+    svgText(svg,x,30,txt,'var(--muted)',9,'middle',true);
+  });
+
+  // ── N label
+  svgText(svg,W/2,H-10,`N = ${congs.map(c=>c.n).join(' × ')} = ${N}   |   Solution x ≡ ? (mod ${N})`,'var(--muted)',10,'middle');
+
+  // ── active index highlighting
+  const activeIdx = step?.activeIdx ?? -1;
+  const stepType  = step?.type;
+
+  congs.forEach(({a,n},i) => {
+    const y = TOP + i*rowH + rowH/2;
+
+    // row stripe
+    if(i===activeIdx) svgRect(svg,0,TOP+i*rowH,W,rowH,'var(--hl)','none');
+
+    // ── System column
+    const sysCol = (stepType==='verify'||stepType==='sum') ? 'var(--green)' : i===activeIdx ? 'var(--accent)' : 'var(--muted)';
+    svgRect(svg,cols.setup-45,y-16,90,32,'var(--panel)',sysCol,1.5,6);
+    svgText(svg,cols.setup,y-3,`x ≡ ${a} (mod ${n})`,sysCol,10,'middle',true,true);
+    svgText(svg,cols.setup,y+12,`residue: ${a}`,sysCol,8,'middle',false,true);
+
+    // ── Ni column
+    const Ni = N/n;
+    const niDone = activeIdx>i || (i===activeIdx && (stepType==='ext_euclid'||stepType==='compute_term')) || stepType==='sum'||stepType==='verify';
+    const niCol = niDone ? 'var(--accent)' : i===activeIdx&&stepType==='compute_Ni' ? 'var(--yellow)' : 'var(--border)';
+    svgRect(svg,cols.Ni-34,y-16,68,32,'var(--panel)',niCol,niDone?2:1,6);
+    svgText(svg,cols.Ni,y-3,niDone?`N${i+1}=${Ni}`:`N${i+1}=?`,niDone?'var(--accent)':'var(--muted)',10,'middle',true,true);
+
+    // ── ExtEuclid / Mi column
+    const eeDone = activeIdx>i || (i===activeIdx && stepType==='compute_term') || stepType==='sum'||stepType==='verify';
+    const Mi = eeDone ? modInverse(Ni,n) : null;
+    const eeCol = eeDone ? 'var(--purple)' : i===activeIdx&&stepType==='ext_euclid' ? 'var(--yellow)' : 'var(--border)';
+    svgRect(svg,cols.ee-50,y-16,100,32,'var(--panel)',eeCol,eeDone?2:1,6);
+    svgText(svg,cols.ee,y-4,eeDone?`M${i+1}=${Mi}`:`ExtGcd(${Ni},${n})=?`,eeDone?'var(--purple)':'var(--muted)',9,'middle',true,true);
+    if(eeDone) svgText(svg,cols.ee,y+11,`${Ni}×${Mi} mod ${n}=${(Ni*Mi)%n}=1✓`,'var(--green)',7.5,'middle',false,true);
+
+    // ── term column
+    const termDone = activeIdx>i || stepType==='sum'||stepType==='verify';
+    const term = eeDone ? a*Ni*(modInverse(Ni,n)||0) : null;
+    const termCol = termDone ? 'var(--yellow)' : i===activeIdx&&stepType==='compute_term' ? 'var(--yellow)' : 'var(--border)';
+    svgRect(svg,cols.term-40,y-16,80,32,'var(--panel)',termCol,termDone?2:1,6);
+    svgText(svg,cols.term,y-3,termDone?`${a}×${Ni}×${Mi}`:'?',termDone?'var(--yellow)':'var(--muted)',9,'middle',true,true);
+    if(termDone) svgText(svg,cols.term,y+11,`= ${term}`,'var(--yellow)',9,'middle',false,true);
+
+    // ── connector arrows
+    if(niDone) drawArrow(svg,cols.setup+50,y,cols.Ni-38,y,'var(--border)');
+    if(eeDone) drawArrow(svg,cols.Ni+38,y,cols.ee-54,y,'var(--border)');
+    if(termDone) drawArrow(svg,cols.ee+54,y,cols.term-44,y,'var(--border)');
+  });
+
+  // ── Sum column
+  const sumDone = stepType==='sum'||stepType==='verify';
+  if(sumDone && step) {
+    const rawSum = step.rawSum||step.term_arr?.reduce((s,t)=>s+t,0)||0;
+    const x = step.x;
+    svgRect(svg,cols.sum-42,TOP-10,84,k*rowH+20,'var(--panel)','var(--yellow)',2,8);
+    svgText(svg,cols.sum,TOP+k*rowH/2-8,`Σ = ${rawSum}`,'var(--yellow)',10,'middle',true,true);
+    svgText(svg,cols.sum,TOP+k*rowH/2+8,`mod ${N}`,'var(--muted)',9,'middle',false,true);
+
+    // ── Solution box
+    const solCol = stepType==='verify'?'var(--green)':'var(--accent)';
+    svgRect(svg,cols.sol-30,TOP-10,60,k*rowH+20,'var(--panel)',solCol,2.5,10);
+    svgText(svg,cols.sol,TOP+k*rowH/2-6,`x =`,'var(--muted)',10,'middle');
+    svgText(svg,cols.sol,TOP+k*rowH/2+12,`${x||'?'}`,solCol,18,'middle',true,true);
+    drawArrow(svg,cols.sum+44,TOP+k*rowH/2,cols.sol-32,TOP+k*rowH/2,'var(--yellow)');
+  }
+
+  // ── draw all term arrows to sum
+  if(sumDone) {
+    congs.forEach((_,i)=>{
+      const y=TOP+i*rowH+rowH/2;
+      drawArrow(svg,cols.term+42,y,cols.sum-44,TOP+k*rowH/2,'var(--yellow)',true);
+    });
+  }
+}
+
+function drawArrow(svg,x1,y1,x2,y2,col,dashed) {
+  const line=mk('line',{x1,y1,x2,y2,stroke:col||'var(--border)','stroke-width':1.5,
+    'stroke-dasharray':dashed?'4,3':'none','marker-end':'url(#arr)'});
+  // ensure defs exist
+  let defs=svg.querySelector('defs');
+  if(!defs){ defs=mk('defs'); svg.insertBefore(defs,svg.firstChild);
+    const m=mk('marker',{id:'arr',markerWidth:'7',markerHeight:'7',refX:'5',refY:'3',orient:'auto'});
+    const p=mk('path',{d:'M0,0 L0,6 L7,3 z',fill:'var(--muted)'}); m.appendChild(p); defs.appendChild(m); }
+  svg.appendChild(line);
+}
+
+// ════════════════════════════════════════════════════════════
+//  NUMBER LINES
+// ════════════════════════════════════════════════════════════
+function renderNumberLines(step) {
+  const congs=state.congruences;
+  if(!congs.length){ document.getElementById('numline-panel').innerHTML='<span style="color:var(--muted)">Load a system.</span>'; return; }
+  const x = state.solution;
+  const N = state.N;
+
+  let html='';
+  congs.forEach(({a,n},i)=>{
+    const maxTicks = Math.min(n*2+1, 30);
+    const w = 100;
+    html+=`<div class="nl-wrap">
+      <div class="nl-label" style="color:var(--muted)">mod ${n}: residue <span style="color:var(--accent);font-weight:700">${a}</span>
+        ${x!==null&&step?.type==='verify'?`— solution <span style="color:var(--green);font-weight:700">${x}</span> mod ${n} = <span style="color:var(--green)">${x%n}</span> ✓`:''}
+      </div>
+      <div class="nl-track">
+        ${Array.from({length:maxTicks},(_,k)=>{
+          const pos = (k/maxTicks)*100;
+          const isResidue = k%n===a%n;
+          const isSol = x!==null && k===x%n && step?.type==='verify';
+          const cls = isSol?'nl-tick solution':isResidue?'nl-tick residue':'nl-tick';
+          return `<div class="${cls}" style="left:${pos}%"></div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  });
+
+  if(x!==null && step?.type==='verify' && N) {
+    html+=`<div class="nl-wrap">
+      <div class="nl-label" style="color:var(--green);font-weight:700">Combined mod N=${N}: unique solution = ${x}</div>
+      <div class="nl-track" style="border:1px solid var(--green)">
+        <div class="nl-tick solution" style="left:${(x/N)*100}%"></div>
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('numline-panel').innerHTML=html;
+}
+
+// ════════════════════════════════════════════════════════════
+//  VERIFICATION PANEL
+// ════════════════════════════════════════════════════════════
+function renderVerify(step) {
+  const congs=state.congruences;
+  const x=state.solution;
+  if(x===null||!step){ document.getElementById('verify-panel').innerHTML='<span style="color:var(--muted)">Run the algorithm to see verification.</span>'; return; }
+
+  let html=`<div style="font-size:0.78rem;margin-bottom:6px">Solution: <span style="color:var(--green);font-weight:700;font-family:'JetBrains Mono',monospace">x = ${x}</span></div>`;
+  html+=`<div class="verify-row">`;
+  congs.forEach(({a,n})=>{
+    const rem=x%n, ok=rem===a;
+    html+=`<div class="verify-badge ${ok?'verify-ok':'verify-bad'}">${x} mod ${n} = ${rem} ${ok?'= '+a+' ✓':'≠ '+a+' ✗'}</div>`;
+  });
+  html+=`</div>`;
+
+  const N=state.N;
+  html+=`<div style="margin-top:8px;font-size:0.74rem;color:var(--muted)">Unique solution mod N=${N}: only x=${x} satisfies all congruences.<br>Next solution would be x+${N}=${x+N}.</div>`;
+  document.getElementById('verify-panel').innerHTML=html;
+}
+
+// ════════════════════════════════════════════════════════════
+//  RSA-CRT PANEL
+// ════════════════════════════════════════════════════════════
+function renderRSAPanel() {
+  if(state.mode==='rsa') {
+    const {p,q,e,msg} = state.rsaParams||{p:61,q:53,e:17,msg:65};
+    const n=p*q, phi=(p-1)*(q-1);
+    const ee=extGcd(e,phi);
+    const d = ((ee.x%phi)+phi)%phi;
+
+    // Standard: m^d mod n
+    const mStd = modPow(msg,d,n);
+    // CRT way: m^d mod p, mod q, combine
+    const dp = d%(p-1), dq = d%(q-1);
+    const mp = modPow(msg,dp,p), mq = modPow(msg,dq,q);
+    const qInv = modInverse(q,p)||0;
+    const h = (qInv*(mp-mq+p))%p;
+    const mCRT = mq + h*q;
+
+    document.getElementById('rsa-panel').innerHTML=`
+      <div class="rsa-box">
+        <strong style="color:var(--accent)">RSA params:</strong> p=${p}, q=${q}, n=${n}, e=${e}, d=${d}<br>
+        Message m = ${msg}<br><br>
+        <strong style="color:var(--orange)">Standard:</strong> m<sup>d</sup> mod n = ${msg}<sup>${d}</sup> mod ${n}<br>
+        = <span class="ok">${mStd}</span> &nbsp;(large exponent!)<br><br>
+        <strong style="color:var(--green)">CRT Method (≈4× faster):</strong><br>
+        d_p = d mod (p−1) = <span class="eq">${dp}</span><br>
+        d_q = d mod (q−1) = <span class="eq">${dq}</span><br>
+        m_p = m<sup>d_p</sup> mod p = <span class="eq">${mp}</span><br>
+        m_q = m<sup>d_q</sup> mod q = <span class="eq">${mq}</span><br>
+        Combine via CRT → <span class="ok">${mCRT}</span> ✓
+      </div>`;
+  } else {
+    document.getElementById('rsa-panel').innerHTML=`<div style="font-size:0.74rem;color:var(--muted);line-height:1.7">
+      <strong style="color:var(--accent)">RSA-CRT Speedup:</strong><br>
+      Normal RSA: compute m<sup>d</sup> mod n (huge exponent)<br>
+      CRT version: split into mod p and mod q<br>
+      → each sub-problem is ~4× smaller<br>
+      → total speedup ≈ <strong style="color:var(--green)">4×</strong><br><br>
+      Switch to RSA mode (button top-left) for a live demo with p=61, q=53.
+    </div>`;
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  WORKED EXAMPLE
+// ════════════════════════════════════════════════════════════
+function updateWorkedExample(congs,N,Ni_arr,Mi_arr,term_arr,x) {
+  const k=congs.length;
+  let html=`<p><strong>System:</strong> ${congs.map(c=>`x ≡ ${c.a} (mod ${c.n})`).join(', ')}</p>`;
+  html+=`<p><strong>N</strong> = ${congs.map(c=>c.n).join(' × ')} = <strong>${N}</strong></p>`;
+  html+=`<table style="width:100%;font-size:0.72rem;border-collapse:collapse;margin:6px 0">`;
+  html+=`<tr style="color:var(--muted)"><th style="text-align:left;padding:3px">i</th><th>aᵢ</th><th>nᵢ</th><th>Nᵢ</th><th>Mᵢ</th><th>aᵢ·Nᵢ·Mᵢ</th></tr>`;
+  congs.forEach(({a,n},i)=>{
+    html+=`<tr style="border-top:1px solid var(--border)">
+      <td style="padding:3px;color:var(--muted)">${i+1}</td>
+      <td style="color:var(--accent)">${a}</td><td>${n}</td>
+      <td style="color:var(--accent)">${Ni_arr[i]}</td>
+      <td style="color:var(--purple)">${Mi_arr[i]}</td>
+      <td style="color:var(--yellow)">${term_arr[i]}</td>
+    </tr>`;
+  });
+  html+=`</table>`;
+  const rawSum=term_arr.reduce((s,t)=>s+t,0);
+  html+=`<p>Sum = ${term_arr.join(' + ')} = <strong style="color:var(--yellow)">${rawSum}</strong></p>`;
+  html+=`<div class="key-concept"><strong>x = ${rawSum} mod ${N} = <span style="color:var(--green)">${x}</span></strong></div>`;
+  html+=`<p style="font-size:0.72rem;color:var(--muted)">Verify: ${congs.map(c=>`${x} mod ${c.n} = ${x%c.n} ${x%c.n===c.a?'✓':'✗'}`).join(', ')}</p>`;
+  document.getElementById('worked-example').innerHTML=html;
+}
+
+// ════════════════════════════════════════════════════════════
+//  HISTORY
+// ════════════════════════════════════════════════════════════
+function addHistoryRow(idx,s) {
+  if(document.getElementById('hr-'+idx)) return;
+  const tbody=document.getElementById('history-body');
+  const tr=document.createElement('tr'); tr.id='hr-'+idx;
+  const col=s.type==='verify'?'var(--green)':s.type==='sum'?'var(--yellow)':s.type==='ext_euclid'?'var(--purple)':'var(--text)';
+  tr.innerHTML=`<td>${idx+1}</td><td style="color:${col}">${s.phase||s.type}</td><td style="font-family:'JetBrains Mono',monospace;font-size:0.68rem">${s.val||'—'}</td><td style="color:var(--muted)">${s.type}</td>`;
+  tr.onclick=()=>applyStep(idx);
+  tbody.appendChild(tr);
+  tbody.parentElement.scrollTop=tbody.parentElement.scrollHeight;
+}
+
+// ════════════════════════════════════════════════════════════
+//  PLAYBACK
+// ════════════════════════════════════════════════════════════
+function stepOnce() {
+  if(!state.steps.length){ alert('Click "Build Steps" first!'); return; }
+  if(state.stepIndex+1<state.steps.length) applyStep(state.stepIndex+1);
+}
+function play() {
+  if(!state.steps.length){ alert('Click "Build Steps" first!'); return; }
+  if(state.stepIndex+1>=state.steps.length) return;
+  state.playing=true; setStatus('playing');
+  const iv=Math.max(150,1400/state.speed);
+  state.timer=setInterval(()=>{
+    if(state.stepIndex+1<state.steps.length) applyStep(state.stepIndex+1);
+    else { clearInterval(state.timer); state.playing=false; }
+  },iv);
+}
+function pause() {
+  clearInterval(state.timer); state.playing=false;
+  if(state.status!=='done') setStatus('paused');
+}
+function reset(clearGraph=true) {
+  clearInterval(state.timer);
+  state.playing=false; state.steps=[]; state.stepIndex=-1; state.solution=null;
+  ['cnt-N','cnt-x'].forEach(id=>document.getElementById(id).textContent='—');
+  document.getElementById('cnt-ops').textContent='0';
+  document.getElementById('step-cur').textContent='0';
+  document.getElementById('step-total').textContent='0';
+  document.getElementById('step-explain').innerHTML='Click "Build Steps" to begin.';
+  document.getElementById('history-body').innerHTML='';
+  document.querySelectorAll('.pseudo-line').forEach(l=>l.classList.remove('active'));
+  document.getElementById('numline-panel').innerHTML='<span style="color:var(--muted)">Load a system.</span>';
+  document.getElementById('verify-panel').innerHTML='<span style="color:var(--muted)">Run the algorithm to verify.</span>';
+  if(clearGraph) {
+    const svg=document.getElementById('main-svg');
+    svg.innerHTML='<text x="430" y="240" text-anchor="middle" fill="#8b949e" font-family="Outfit,sans-serif" font-size="14">Load a system, then click Build Steps</text>';
+  } else {
+    renderCRT(null);
+  }
+  setStatus('idle');
+}
+
+// ════════════════════════════════════════════════════════════
+//  CUSTOM INPUT ROWS
+// ════════════════════════════════════════════════════════════
+let rowCount=0;
+function addRow() {
+  if(rowCount>=4){ alert('Maximum 4 congruences'); return; }
+  rowCount++;
+  const div=document.createElement('div'); div.className='input-row'; div.id='crow-'+rowCount;
+  div.innerHTML=`<label>x≡</label>
+    <input type="number" id="ca${rowCount}" placeholder="a" min="0" style="width:60px">
+    <label>(mod</label>
+    <input type="number" id="cn${rowCount}" placeholder="n" min="2" style="width:60px">
+    <label>)</label>
+    <button onclick="removeRow(${rowCount})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:1rem;padding:0 4px">✕</button>`;
+  document.getElementById('custom-rows').appendChild(div);
+}
+function removeRow(id) {
+  const el=document.getElementById('crow-'+id);
+  if(el){ el.remove(); rowCount=Math.max(0,rowCount-1); }
+}
+function loadCustom() {
+  const congs=[];
+  document.querySelectorAll('#custom-rows .input-row').forEach(row=>{
+    const aEl=row.querySelector('[id^="ca"]'), nEl=row.querySelector('[id^="cn"]');
+    if(aEl&&nEl){ const a=parseInt(aEl.value), n=parseInt(nEl.value); if(!isNaN(a)&&!isNaN(n)&&n>1) congs.push({a,n}); }
+  });
+  if(congs.length<2){ alert('Enter at least 2 valid congruences.'); return; }
+  state.congruences=congs; state.N=congs.reduce((p,c)=>p*c.n,1);
+  reset(false); renderCRT(null); renderRSAPanel();
+  setStatus('ready');
+  document.getElementById('step-explain').innerHTML=`Custom system of <span class="val">${congs.length}</span> congruences loaded. Click "Build Steps".`;
+}
+
+// ════════════════════════════════════════════════════════════
+//  PRESETS
+// ════════════════════════════════════════════════════════════
+function loadPreset(i) {
+  const p=PRESETS[i];
+  document.getElementById('custom-rows').innerHTML=''; rowCount=0;
+
+  if(p.rsa) {
+    state.rsaParams={p:p.p,q:p.q,e:p.e,msg:p.m};
+    state.congruences=[{a:p.m%p.p,n:p.p},{a:p.m%p.q,n:p.q}];
+    state.N=p.p*p.q;
+    setMode('rsa');
+  } else {
+    state.congruences=[...p.congs];
+    state.N=p.congs.reduce((s,c)=>s*c.n,1);
+    setMode('crt');
+  }
+
+  // populate custom rows
+  state.congruences.forEach(({a,n})=>{
+    addRow();
+    document.getElementById('ca'+rowCount).value=a;
+    document.getElementById('cn'+rowCount).value=n;
+  });
+
+  reset(false); renderCRT(null); renderNumberLines(null); renderRSAPanel();
+  setStatus('ready');
+  document.getElementById('step-explain').innerHTML=`Preset loaded: ${state.congruences.map(c=>`x ≡ ${c.a} (mod ${c.n})`).join(', ')}. Click "Build Steps".`;
+}
+
+// ════════════════════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════════════════════
+function setMode(m) {
+  state.mode=m;
+  ['crt','rsa'].forEach(x=>document.getElementById('btn-'+x).classList.toggle('active',x===m));
+  document.getElementById('mode-label').textContent=m==='crt'?'CRT CONSTRUCTION':'RSA-CRT SPEEDUP';
+  renderRSAPanel();
+}
+function updateSpeed(v) {
+  state.speed=v/4; document.getElementById('speed-label').textContent=state.speed+'x';
+  if(state.playing){ clearInterval(state.timer); play(); }
+}
+function setStatus(s) {
+  state.status=s;
+  document.getElementById('status-display').className='status-'+s;
+  document.getElementById('status-text').textContent={idle:'Idle',ready:'Ready',playing:'Playing',paused:'Paused',done:'Done'}[s]||s;
+}
+
+// ════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════
+loadPreset(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Greedy Algorithms & Matroids — Part 1</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --orange: #d29922;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --cyan: #79c0ff;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --highlight: #1f6feb33;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  header h1 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: -0.02em;
+  }
+
+  header .badge {
+    background: var(--accent);
+    color: #000;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+  }
+
+  .main-layout {
+    display: flex;
+    height: calc(100vh - 53px);
+  }
+
+  /* ── LEFT CONTROLS ── */
+  .controls {
+    width: 420px;
+    min-width: 420px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .section-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 6px;
+  }
+
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  /* MODE TOGGLE */
+  .mode-btns {
+    display: flex;
+    gap: 6px;
+  }
+  .mode-btn {
+    flex: 1;
+    padding: 7px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mode-btn.active {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+  }
+
+  /* PRESETS */
+  .presets { display: flex; flex-direction: column; gap: 5px; }
+  .preset-btn {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+  }
+  .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* CUSTOM INPUT */
+  textarea, input[type=text] {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    padding: 8px;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  textarea:focus, input[type=text]:focus { border-color: var(--accent); }
+
+  label { font-size: 0.78rem; color: var(--text-muted); display: block; margin-bottom: 4px; }
+
+  /* SPEED SLIDER */
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  input[type=range] {
+    flex: 1;
+    accent-color: var(--accent);
+    height: 4px;
+  }
+  .slider-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    min-width: 36px;
+    text-align: right;
+  }
+
+  /* PLAYBACK BUTTONS */
+  .playback { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pb-btn {
+    flex: 1;
+    min-width: 60px;
+    padding: 8px 4px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .pb-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .pb-btn.play-btn:hover:not(:disabled) { background: var(--green); border-color: var(--green); color: #000; }
+  .pb-btn.pause-btn:hover:not(:disabled) { background: var(--orange); border-color: var(--orange); color: #000; }
+  .pb-btn.reset-btn:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: #fff; }
+  .pb-btn:disabled { opacity: 0.3; cursor: default; }
+
+  /* STATUS BAR */
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.75rem;
+  }
+  .status-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+  }
+  .status-idle .status-dot { background: var(--text-muted); }
+  .status-ready .status-dot { background: var(--cyan); }
+  .status-playing .status-dot { background: var(--green); animation: pulse 1s infinite; }
+  .status-paused .status-dot { background: var(--orange); }
+  .status-done .status-dot { background: var(--purple); }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* COUNTERS */
+  .counters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .counter-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    text-align: center;
+  }
+  .counter-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .counter-lbl { font-size: 0.65rem; color: var(--text-muted); margin-top: 2px; }
+
+  /* PSEUDOCODE */
+  .pseudo {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    line-height: 1.7;
+    counter-reset: line;
+  }
+  .pseudo-line {
+    display: flex;
+    gap: 8px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    cursor: default;
+    transition: background 0.15s;
+    position: relative;
+  }
+  .pseudo-line:hover { background: var(--highlight); }
+  .pseudo-line.active { background: var(--highlight); border-left: 2px solid var(--accent); }
+  .pseudo-line .ln { color: var(--text-muted); min-width: 18px; user-select: none; }
+  .pseudo-line .code { color: var(--text); }
+  .pseudo-line .kw { color: var(--purple); }
+  .pseudo-line .fn { color: var(--cyan); }
+  .pseudo-line .cm { color: var(--text-muted); }
+
+  /* TOOLTIP */
+  .pseudo-line[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 100%; top: 0; margin-left: 8px;
+    background: #1c2128;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.7rem;
+    color: var(--text);
+    white-space: nowrap;
+    z-index: 10;
+    pointer-events: none;
+    max-width: 260px;
+    white-space: normal;
+  }
+
+  /* STEP EXPLANATION */
+  .step-box {
+    background: var(--bg);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 0.78rem;
+    min-height: 48px;
+    line-height: 1.5;
+  }
+  .step-box .val { color: var(--accent); font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+
+  /* HISTORY TABLE */
+  .history-wrap { max-height: 160px; overflow-y: auto; border-radius: 6px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.7rem; }
+  th { background: var(--panel); color: var(--text-muted); padding: 5px 8px; text-align: left; position: sticky; top: 0; }
+  td { padding: 4px 8px; border-top: 1px solid var(--border); cursor: pointer; }
+  tr:hover td { background: var(--highlight); }
+  tr.active-row td { color: var(--accent); }
+
+  /* COLLAPSIBLE */
+  details { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  summary {
+    padding: 10px 12px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: var(--bg);
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  summary::after { content: '▶'; font-size: 0.65rem; transition: transform 0.2s; }
+  details[open] summary::after { transform: rotate(90deg); }
+  .edu-body { padding: 12px; font-size: 0.78rem; line-height: 1.65; background: var(--bg); }
+  .edu-body p { margin-bottom: 8px; }
+  .key-concept {
+    background: var(--highlight);
+    border-left: 3px solid var(--accent);
+    padding: 8px 10px;
+    border-radius: 0 6px 6px 0;
+    margin: 8px 0;
+    font-size: 0.76rem;
+  }
+
+  .overview-drop {
+    margin-top: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .overview-body h4 {
+    font-size: 0.8rem;
+    color: var(--text);
+    margin: 10px 0 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .overview-body ol,
+  .overview-body ul {
+    margin: 6px 0 10px 18px;
+  }
+
+  .overview-body li {
+    margin-bottom: 5px;
+  }
+
+  .overview-metrics {
+    background: var(--highlight);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin: 8px 0;
+    font-size: 0.76rem;
+  }
+
+  /* ── RIGHT VISUALIZATION ── */
+  .viz-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .viz-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; color: var(--text-muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  #svg-container {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+
+  svg#main-svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* BOTTOM PANEL */
+  .bottom-panels {
+    height: 200px;
+    border-top: 1px solid var(--border);
+    display: flex;
+  }
+
+  .comparison-panel {
+    flex: 1;
+    border-right: 1px solid var(--border);
+    padding: 10px;
+    overflow-y: auto;
+  }
+
+  .exchange-panel {
+    flex: 1;
+    padding: 10px;
+    overflow-y: auto;
+  }
+
+  .panel-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 8px;
+  }
+
+  .exchange-steps { font-size: 0.76rem; line-height: 1.6; }
+  .exchange-steps .val { color: var(--green); font-weight: 700; }
+  .exchange-steps .bad { color: var(--red); font-weight: 700; }
+
+  /* RESPONSIVE */
+  @media (max-width: 980px) {
+    .main-layout { flex-direction: column; height: auto; }
+    .controls { width: 100%; min-width: unset; border-right: none; border-bottom: 1px solid var(--border); }
+    #svg-container { height: 400px; }
+  }
+
+  /* SVG styles */
+  .edge { transition: stroke 0.25s, stroke-width 0.25s; }
+  .node-circle { transition: fill 0.25s, stroke 0.25s; }
+  .edge-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; fill: var(--text); }
+  .node-label { font-family: 'Outfit', sans-serif; font-size: 12px; fill: var(--text); font-weight: 600; }
+
+  /* Compare table */
+  .cmp-table { width: 100%; font-size: 0.72rem; border-collapse: collapse; }
+  .cmp-table th { color: var(--text-muted); padding: 3px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+  .cmp-table td { padding: 3px 6px; border-bottom: 1px solid #21262d; }
+  .cmp-ok { color: var(--green); }
+  .cmp-bad { color: var(--red); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📐 Greedy Algorithms &amp; Matroids</h1>
+  <span class="badge">CLO-1 · Part 1</span>
+  <span style="margin-left:auto;font-size:0.75rem;color:var(--text-muted)">BSD 404 · Algorithms II · Spring 2026</span>
+</header>
+
+<div class="main-layout">
+
+  <!-- ═══════════════ LEFT CONTROLS ═══════════════ -->
+  <div class="controls">
+
+    <!-- MODE -->
+    <div>
+      <div class="section-title">Visualization Mode</div>
+      <div class="mode-btns">
+        <button class="mode-btn active" id="btn-matroid" onclick="setMode('matroid')">Graphic Matroid (MST)</button>
+        <button class="mode-btn" id="btn-counter" onclick="setMode('counter')">Counterexample</button>
+      </div>
+    </div>
+
+    <!-- PRESETS -->
+    <div class="card">
+      <div class="section-title">Preset Examples</div>
+      <div class="presets">
+        <button class="preset-btn" onclick="loadPreset(0)">📦 Preset 1 — Simple 4-node graph (6 edges)</button>
+        <button class="preset-btn" onclick="loadPreset(1)">📦 Preset 2 — Dense 5-node graph (8 edges)</button>
+        <button class="preset-btn" onclick="loadPreset(2)">📦 Preset 3 — 6-node spanning example</button>
+        <button class="preset-btn" onclick="loadPreset(3)">⚠️ Counterexample — Non-matroid (greedy fails)</button>
+      </div>
+    </div>
+
+    <!-- CUSTOM INPUT -->
+    <div class="card">
+      <div class="section-title">Custom Input</div>
+      <label>Edges (u,v,weight — one per line):</label>
+      <textarea id="custom-input" rows="5" placeholder="0,1,4&#10;0,2,3&#10;1,2,2&#10;1,3,5&#10;2,3,1"></textarea>
+      <button class="preset-btn" style="margin-top:6px" onclick="loadCustom()">▶ Load Custom Graph</button>
+    </div>
+
+    <!-- SPEED -->
+    <div class="card">
+      <div class="section-title">Animation Speed</div>
+      <div class="slider-row">
+        <span style="font-size:0.72rem;color:var(--text-muted)">0.25x</span>
+        <input type="range" id="speed-slider" min="1" max="16" value="4" oninput="updateSpeed(this.value)">
+        <span style="font-size:0.72rem;color:var(--text-muted)">4x</span>
+        <span class="slider-val" id="speed-label">1x</span>
+      </div>
+    </div>
+
+    <!-- PLAYBACK -->
+    <div class="card">
+      <div class="section-title">Playback</div>
+      <div class="playback">
+        <button class="pb-btn" onclick="buildSteps()">Build Steps</button>
+        <button class="pb-btn" onclick="stepOnce()">Step ▶</button>
+        <button class="pb-btn play-btn" onclick="play()">Play ▶▶</button>
+        <button class="pb-btn pause-btn" onclick="pause()">Pause ⏸</button>
+        <button class="pb-btn reset-btn" onclick="reset()">Reset ↺</button>
+      </div>
+      <div class="status-bar" style="margin-top:8px">
+        <div id="status-display" class="status-idle">
+          <span class="status-dot"></span><span id="status-text">Idle</span>
+        </div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--text-muted)">
+          Step <span id="step-cur">0</span> / <span id="step-total">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- COUNTERS -->
+    <div class="card">
+      <div class="section-title">Live Statistics</div>
+      <div class="counters">
+        <div class="counter-box">
+          <div class="counter-val" id="cnt-considered">0</div>
+          <div class="counter-lbl">Edges Considered</div>
+        </div>
+        <div class="counter-box">
+          <div class="counter-val" id="cnt-added">0</div>
+          <div class="counter-lbl">Edges Added</div>
+        </div>
+        <div class="counter-box">
+          <div class="counter-val" id="cnt-rejected">0</div>
+          <div class="counter-lbl">Edges Rejected</div>
+        </div>
+        <div class="counter-box">
+          <div class="counter-val" id="cnt-weight">0</div>
+          <div class="counter-lbl">Total Weight</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP EXPLANATION -->
+    <div class="card">
+      <div class="section-title">Step Explanation</div>
+      <div class="step-box" id="step-explain">Load a preset or custom graph, then click "Build Steps" to begin.</div>
+    </div>
+
+    <!-- PSEUDOCODE -->
+    <div class="card">
+      <div class="section-title">Pseudocode — Greedy-MST (Kruskal's)</div>
+      <div class="pseudo" id="pseudo">
+        <div class="pseudo-line" id="pl0" data-tip="Sort all edges by weight in non-decreasing order"><span class="ln">1</span><span class="code"><span class="kw">sort</span> edges E by weight (ascending)</span></div>
+        <div class="pseudo-line" id="pl1" data-tip="Initialize an empty set for the MST"><span class="ln">2</span><span class="code">A ← ∅  <span class="cm">// independent set (MST edges)</span></span></div>
+        <div class="pseudo-line" id="pl2" data-tip="Initialize Union-Find: each node is its own component"><span class="ln">3</span><span class="code"><span class="kw">for each</span> v ∈ V: <span class="fn">Make-Set</span>(v)</span></div>
+        <div class="pseudo-line" id="pl3" data-tip="Iterate over each edge in sorted order"><span class="ln">4</span><span class="code"><span class="kw">for each</span> (u,v,w) ∈ sorted E:</span></div>
+        <div class="pseudo-line" id="pl4" data-tip="Check if adding this edge would create a cycle (independence oracle)"><span class="ln">5</span><span class="code">&nbsp;&nbsp;<span class="kw">if</span> <span class="fn">Find</span>(u) ≠ <span class="fn">Find</span>(v):  <span class="cm">// no cycle?</span></span></div>
+        <div class="pseudo-line" id="pl5" data-tip="Add the edge to the MST — it's safe (independent)"><span class="ln">6</span><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;A ← A ∪ {(u,v)}  <span class="cm">// add to MST</span></span></div>
+        <div class="pseudo-line" id="pl6" data-tip="Merge the two components into one"><span class="ln">7</span><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;<span class="fn">Union</span>(u, v)</span></div>
+        <div class="pseudo-line" id="pl7" data-tip="Edge forms a cycle — not independent, skip it"><span class="ln">8</span><span class="code">&nbsp;&nbsp;<span class="kw">else</span>: <span class="cm">// forms cycle, reject</span></span></div>
+        <div class="pseudo-line" id="pl8" data-tip="The MST is complete — it's a maximum-weight independent set of the graphic matroid"><span class="ln">9</span><span class="code"><span class="kw">return</span> A  <span class="cm">// max-weight independent set</span></span></div>
+      </div>
+    </div>
+
+    <!-- HISTORY + OVERVIEW -->
+    <div class="card">
+      <div class="section-title">Step History (click to jump)</div>
+      <div class="history-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Edge</th><th>Weight</th><th>Action</th></tr></thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+
+      <details open class="overview-drop">
+        <summary>📘 Overview of the Algorithm — Greedy Matroids</summary>
+        <div class="edu-body overview-body">
+          <h4>Core Idea</h4>
+          <p>
+            Kruskal’s algorithm is a <strong>greedy algorithm</strong> on a <strong>graphic matroid</strong>.
+            It repeatedly picks the smallest edge that keeps the chosen set <strong>cycle-free</strong>.
+          </p>
+
+          <h4>How It Works Step by Step</h4>
+          <ol>
+            <li>Write down all weighted edges.</li>
+            <li>Sort the edges by increasing weight.</li>
+            <li>Start with an empty answer set.</li>
+            <li>Take the next lightest edge.</li>
+            <li>Add it only if it does <strong>not</strong> form a cycle.</li>
+            <li>Otherwise, skip it and continue.</li>
+            <li>Stop when you have <strong>V − 1</strong> chosen edges.</li>
+          </ol>
+
+          <h4>Complexity</h4>
+          <div class="overview-metrics">
+            <strong>Time:</strong> <code>O(E log E)</code><br>
+            <strong>Space:</strong> <code>O(V + E)</code>
+          </div>
+
+          <h4>When to Use It</h4>
+          <ul>
+            <li>To find a <strong>minimum spanning tree</strong>.</li>
+            <li>For network, cable, road, and connection-cost problems.</li>
+            <li>To teach why greedy is correct on <strong>matroids</strong>.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+
+    <!-- EDUCATIONAL OVERVIEW -->
+    <details>
+      <summary>📖 What is a Matroid? (click to expand)</summary>
+      <div class="edu-body">
+        <p>A <strong>matroid</strong> M = (S, I) is a mathematical structure with a finite ground set S and a family I of "independent" subsets satisfying three axioms:</p>
+        <div class="key-concept">
+          <strong>1. Empty set axiom:</strong> ∅ ∈ I<br>
+          <strong>2. Hereditary:</strong> If B ∈ I and A ⊆ B, then A ∈ I<br>
+          <strong>3. Exchange:</strong> If A, B ∈ I and |A| &lt; |B|, then ∃ x ∈ B−A: A ∪ {x} ∈ I
+        </div>
+        <p><strong>Graphic Matroid:</strong> S = edges of graph G. A set of edges is independent iff it contains no cycle (i.e., it's a forest).</p>
+        <p><strong>Why Greedy Works:</strong> For any matroid with weighted elements, the greedy algorithm — sort by weight desc, add if independent — always finds a maximum-weight independent set. This is the <em>fundamental theorem of matroids</em>.</p>
+        <p><strong>Connection to Kruskal's MST:</strong> Kruskal's algorithm IS the greedy algorithm on a graphic matroid. The MST is exactly the maximum-weight spanning forest (minimum-weight if we negate weights).</p>
+        <div class="key-concept"><strong>When does greedy fail?</strong> When the structure is NOT a matroid. The counterexample tab shows a weighted set system where greedy produces a suboptimal result.</div>
+      </div>
+    </details>
+
+    <!-- WORKED EXAMPLE -->
+    <details>
+      <summary>📝 Worked Example — Exchange Property</summary>
+      <div class="edu-body" id="exchange-worked">
+        <p>Load a graph and run it to see the exchange property demonstrated here.</p>
+      </div>
+    </details>
+
+  </div><!-- end .controls -->
+
+  <!-- ═══════════════ RIGHT VISUALIZATION ═══════════════ -->
+  <div class="viz-area">
+    <div class="viz-header">
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#30363d"></div>Unvisited edge</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f0b72f"></div>Currently considering</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#3fb950"></div>Added to MST</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f85149"></div>Rejected (cycle)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#58a6ff"></div>Graph nodes</div>
+      </div>
+      <div id="mode-label" style="font-size:0.75rem;color:var(--accent);font-weight:700">GRAPHIC MATROID (MST)</div>
+    </div>
+
+    <div id="svg-container">
+      <svg id="main-svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="var(--accent)"/>
+          </marker>
+        </defs>
+        <text x="400" y="250" text-anchor="middle" fill="var(--text-muted)" font-family="Outfit,sans-serif" font-size="14">
+          Load a preset or enter custom edges, then click "Build Steps"
+        </text>
+      </svg>
+    </div>
+
+    <!-- BOTTOM COMPARISON + EXCHANGE PANELS -->
+    <div class="bottom-panels">
+      <div class="comparison-panel">
+        <div class="panel-title">⚖️ Matroid vs Non-Matroid — Greedy Comparison</div>
+        <div id="cmp-content" style="font-size:0.75rem;color:var(--text-muted)">Run the visualization to see the comparison.</div>
+      </div>
+      <div class="exchange-panel">
+        <div class="panel-title">🔄 Exchange Property Demo</div>
+        <div class="exchange-steps" id="exchange-content">The exchange property will be demonstrated as the algorithm runs.</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end .main-layout -->
+
+<script>
+// ════════════════════════════════════════════════════════════════
+//  DATA & STATE
+// ════════════════════════════════════════════════════════════════
+
+const PRESETS = [
+  { // 4-node simple
+    nodes: 4,
+    edges: [[0,1,4],[0,2,3],[1,2,2],[1,3,5],[2,3,1]],
+    name: "4-node graph"
+  },
+  { // 5-node dense
+    nodes: 5,
+    edges: [[0,1,7],[0,2,4],[1,2,2],[1,3,5],[2,3,3],[2,4,6],[3,4,1],[0,4,8]],
+    name: "5-node dense graph"
+  },
+  { // 6-node
+    nodes: 6,
+    edges: [[0,1,10],[0,2,6],[0,3,5],[1,3,15],[2,3,4],[3,4,2],[4,5,3],[2,5,8],[1,5,12]],
+    name: "6-node graph"
+  },
+  { // counterexample
+    nodes: 4,
+    edges: [[0,1,3],[1,2,2],[0,2,2],[2,3,1],[1,3,3]],
+    name: "Counterexample",
+    counter: true
+  }
+];
+
+const NODE_POSITIONS = [
+  // for 4 nodes
+  [[200,250],[400,100],[400,400],[600,250]],
+  // for 5 nodes
+  [[150,250],[300,100],[300,400],[500,100],[500,400]],
+  // for 6 nodes
+  [[120,250],[280,100],[280,400],[440,250],[560,100],[560,400]],
+  // for counterexample
+  [[200,200],[400,100],[400,380],[600,200]]
+];
+
+let state = {
+  mode: 'matroid',
+  nodes: 0,
+  edges: [],
+  sortedEdges: [],
+  steps: [],
+  stepIndex: -1,
+  playing: false,
+  speed: 1,
+  timer: null,
+  status: 'idle',
+  counters: { considered: 0, added: 0, rejected: 0, weight: 0 },
+  history: [],
+  dsu: [],
+  mstEdges: []
+};
+
+// ════════════════════════════════════════════════════════════════
+//  DSU (UNION-FIND)
+// ════════════════════════════════════════════════════════════════
+
+function dsuInit(n) {
+  return Array.from({length:n},(_,i)=>i);
+}
+function dsuFind(d, x) {
+  while(d[x]!==x) { d[x]=d[d[x]]; x=d[x]; }
+  return x;
+}
+function dsuUnion(d, a, b) {
+  d[dsuFind(d,a)] = dsuFind(d,b);
+}
+
+// ════════════════════════════════════════════════════════════════
+//  STEP BUILDER
+// ════════════════════════════════════════════════════════════════
+
+function buildSteps() {
+  if(state.edges.length === 0) { alert('Load a preset or custom graph first!'); return; }
+  reset(false);
+
+  const sorted = [...state.edges].sort((a,b)=>a[2]-b[2]); // min first (MST)
+  state.sortedEdges = sorted;
+
+  const d = dsuInit(state.nodes);
+  const steps = [];
+
+  // Step 0: sorted list
+  steps.push({ type: 'init', sorted: [...sorted], explain: `Sorted <span class="val">${sorted.length}</span> edges by weight (ascending). Greedy picks smallest-weight edges that don't create a cycle.`, pseudo: [0,1,2] });
+
+  let totalW = 0;
+  for(let i=0;i<sorted.length;i++) {
+    const [u,v,w] = sorted[i];
+    steps.push({ type: 'consider', edgeIdx: i, u, v, w, dsu: [...d],
+      explain: `Considering edge <span class="val">(${u}−${v})</span> with weight <span class="val">${w}</span>. Checking if <span class="val">Find(${u})=${dsuFind(d,u)}</span> ≠ <span class="val">Find(${v})=${dsuFind(d,v)}</span>…`,
+      pseudo: [3,4]
+    });
+
+    if(dsuFind(d,u) !== dsuFind(d,v)) {
+      dsuUnion(d,u,v);
+      totalW += w;
+      steps.push({ type: 'add', edgeIdx: i, u, v, w, dsu: [...d], totalW,
+        explain: `✅ Edge <span class="val">(${u}−${v}, w=${w})</span> added to MST. No cycle formed. Components merged. MST weight so far: <span class="val">${totalW}</span>.`,
+        pseudo: [5,6]
+      });
+    } else {
+      steps.push({ type: 'reject', edgeIdx: i, u, v, w, dsu: [...d],
+        explain: `❌ Edge <span class="val">(${u}−${v}, w=${w})</span> rejected — <span class="val">Find(${u})=Find(${v})=${dsuFind(d,u)}</span>, adding it would create a cycle (violates independence).`,
+        pseudo: [7]
+      });
+    }
+  }
+
+  steps.push({ type: 'done', totalW,
+    explain: `✨ Algorithm complete! MST weight = <span class="val">${totalW}</span>. This is the maximum-weight independent set of the graphic matroid (Kruskal's MST with weights negated = minimum spanning tree).`,
+    pseudo: [8]
+  });
+
+  state.steps = steps;
+  state.dsuSnap = dsuInit(state.nodes);
+  setStatus('ready');
+  document.getElementById('step-total').textContent = steps.length;
+  document.getElementById('step-cur').textContent = 0;
+
+  renderGraph([]);
+  showComparisonHeader();
+  updateExchangePanel(sorted);
+}
+
+// ════════════════════════════════════════════════════════════════
+//  APPLY A STEP
+// ════════════════════════════════════════════════════════════════
+
+let addedEdges = []; // indices into sortedEdges
+
+function applyStep(idx) {
+  if(idx < 0 || idx >= state.steps.length) return;
+  state.stepIndex = idx;
+  document.getElementById('step-cur').textContent = idx + 1;
+
+  const s = state.steps[idx];
+
+  // highlight pseudocode
+  document.querySelectorAll('.pseudo-line').forEach(l => l.classList.remove('active'));
+  (s.pseudo||[]).forEach(n => {
+    const el = document.getElementById('pl'+n);
+    if(el) el.classList.add('active');
+  });
+
+  // step explanation
+  document.getElementById('step-explain').innerHTML = s.explain;
+
+  // rebuild counters from scratch up to this step
+  let cons=0,add=0,rej=0,wt=0;
+  addedEdges = [];
+  let consideredIdx = -1;
+  for(let i=0;i<=idx;i++){
+    const st = state.steps[i];
+    if(st.type==='consider'){ cons++; consideredIdx=st.edgeIdx; }
+    if(st.type==='add'){ add++; wt=st.totalW; addedEdges.push(st.edgeIdx); }
+    if(st.type==='reject'){ rej++; }
+  }
+  document.getElementById('cnt-considered').textContent = cons;
+  document.getElementById('cnt-added').textContent = add;
+  document.getElementById('cnt-rejected').textContent = rej;
+  document.getElementById('cnt-weight').textContent = wt;
+
+  // build edge coloring
+  const colors = {};
+  for(let i=0;i<=idx;i++){
+    const st = state.steps[i];
+    if(st.type==='add') colors[st.edgeIdx]='add';
+    if(st.type==='reject') colors[st.edgeIdx]='reject';
+    if(st.type==='consider') colors[st.edgeIdx]='consider';
+  }
+  // override: add/reject overwrite consider
+  for(let i=0;i<=idx;i++){
+    const st = state.steps[i];
+    if(st.type==='add') colors[st.edgeIdx]='add';
+    if(st.type==='reject') colors[st.edgeIdx]='reject';
+  }
+  // current step's consider
+  if(s.type==='consider') colors[s.edgeIdx]='consider';
+
+  renderGraph(colors);
+  addHistoryRow(idx, s);
+  updateComparison(addedEdges, state.sortedEdges);
+
+  if(s.type==='done') {
+    setStatus('done');
+    state.playing = false;
+    clearInterval(state.timer);
+    updateExchangeWorked(addedEdges, state.sortedEdges);
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+//  GRAPH RENDERING
+// ════════════════════════════════════════════════════════════════
+
+function getPositions(n, svgW, svgH) {
+  // arrange n nodes in a circle
+  const cx = svgW/2, cy = svgH/2;
+  const r = Math.min(svgW, svgH)*0.35;
+  return Array.from({length:n},(_,i)=>{
+    const ang = (2*Math.PI*i/n) - Math.PI/2;
+    return [cx + r*Math.cos(ang), cy + r*Math.sin(ang)];
+  });
+}
+
+function renderGraph(edgeColors) {
+  const svg = document.getElementById('main-svg');
+  const W = 800, H = 500;
+  svg.innerHTML = '';
+
+  const n = state.nodes;
+  const pos = getPositions(n, W, H);
+
+  const colorMap = {
+    consider: '#f0b72f',
+    add: '#3fb950',
+    reject: '#f85149',
+    none: '#30363d'
+  };
+
+  // draw edges
+  state.sortedEdges.forEach((e,i) => {
+    const [u,v,w] = e;
+    const [x1,y1] = pos[u], [x2,y2] = pos[v];
+    const col = colorMap[edgeColors[i] || 'none'];
+    const sw = (edgeColors[i]==='consider') ? 4 : (edgeColors[i]==='add') ? 3 : 2;
+
+    // edge line
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',x1); line.setAttribute('y1',y1);
+    line.setAttribute('x2',x2); line.setAttribute('y2',y2);
+    line.setAttribute('stroke', col);
+    line.setAttribute('stroke-width', sw);
+    line.setAttribute('class','edge');
+    svg.appendChild(line);
+
+    // weight label — offset perpendicularly away from the edge line
+    const mx = (x1+x2)/2, my = (y1+y2)/2;
+    // perpendicular unit vector
+    const edgeLen = Math.sqrt((x2-x1)**2 + (y2-y1)**2) || 1;
+    const perpX = -(y2-y1) / edgeLen;
+    const perpY =  (x2-x1) / edgeLen;
+    const OFFSET = 18; // pixels away from the line
+    const lx = mx + perpX * OFFSET;
+    const ly = my + perpY * OFFSET;
+
+    // pill background
+    const bg = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    bg.setAttribute('x', lx - 13); bg.setAttribute('y', ly - 10);
+    bg.setAttribute('width', 26);  bg.setAttribute('height', 20);
+    bg.setAttribute('fill', '#161b22');
+    bg.setAttribute('stroke', col);
+    bg.setAttribute('stroke-width', 1);
+    bg.setAttribute('rx', 10);
+    svg.appendChild(bg);
+
+    const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+    lbl.setAttribute('x', lx); lbl.setAttribute('y', ly + 5);
+    lbl.setAttribute('text-anchor','middle');
+    lbl.setAttribute('class','edge-label');
+    lbl.setAttribute('fill', col);
+    lbl.setAttribute('font-weight', '700');
+    lbl.textContent = w;
+    svg.appendChild(lbl);
+  });
+
+  // draw nodes
+  pos.forEach(([x,y],i) => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',x); c.setAttribute('cy',y); c.setAttribute('r',18);
+    c.setAttribute('fill','#1c2128');
+    c.setAttribute('stroke','#58a6ff');
+    c.setAttribute('stroke-width',2);
+    c.setAttribute('class','node-circle');
+    g.appendChild(c);
+
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',x); t.setAttribute('y',y+5);
+    t.setAttribute('text-anchor','middle');
+    t.setAttribute('class','node-label');
+    t.textContent = i;
+    g.appendChild(t);
+
+    svg.appendChild(g);
+  });
+
+  // sorted edges list on the side
+  const listX = 20, listY = 30;
+  const title = document.createElementNS('http://www.w3.org/2000/svg','text');
+  title.setAttribute('x',listX); title.setAttribute('y',listY);
+  title.setAttribute('fill','#8b949e');
+  title.setAttribute('font-family','Outfit,sans-serif');
+  title.setAttribute('font-size','11');
+  title.setAttribute('font-weight','700');
+  title.textContent = 'SORTED EDGES';
+  svg.appendChild(title);
+
+  state.sortedEdges.forEach((e,i)=>{
+    const [u,v,w] = e;
+    const col = colorMap[edgeColors[i]||'none'];
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x',listX); txt.setAttribute('y',listY+18+i*16);
+    txt.setAttribute('fill',col);
+    txt.setAttribute('font-family','JetBrains Mono,monospace');
+    txt.setAttribute('font-size','10');
+    txt.textContent = `(${u}–${v}) w=${w}  ${edgeColors[i]==='add'?'✓':edgeColors[i]==='reject'?'✗':edgeColors[i]==='consider'?'→':''}`;
+    svg.appendChild(txt);
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+//  COMPARISON PANEL
+// ════════════════════════════════════════════════════════════════
+
+function showComparisonHeader() {
+  document.getElementById('cmp-content').innerHTML = `
+    <table class="cmp-table">
+      <tr><th>Property</th><th>Graphic Matroid (MST)</th><th>Non-Matroid Example</th></tr>
+      <tr><td>Exchange property</td><td class="cmp-ok">✓ Holds</td><td class="cmp-bad">✗ May fail</td></tr>
+      <tr><td>Greedy = Optimal</td><td class="cmp-ok">✓ Always optimal</td><td class="cmp-bad">✗ May be suboptimal</td></tr>
+      <tr><td>Independent set</td><td>Acyclic subgraph</td><td>Custom constraint</td></tr>
+      <tr id="cmp-result"><td>Current MST weight</td><td colspan="2" style="color:var(--text-muted)">Run algorithm...</td></tr>
+    </table>`;
+}
+
+function updateComparison(addedIdxs, sorted) {
+  const w = addedIdxs.reduce((s,i)=>s+sorted[i][2],0);
+  const row = document.getElementById('cmp-result');
+  if(row) row.innerHTML = `<td>Current MST weight</td><td class="cmp-ok">${w} (greedy optimal)</td><td>Counterexample: switch to mode ⚠️</td>`;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  EXCHANGE PROPERTY PANEL
+// ════════════════════════════════════════════════════════════════
+
+function updateExchangePanel(sorted) {
+  const el = document.getElementById('exchange-content');
+  el.innerHTML = `
+    <strong>Exchange Property Setup:</strong><br>
+    Edges sorted: ${sorted.map(([u,v,w])=>`(${u}-${v},w=${w})`).join(', ')}<br><br>
+    <em>As the algorithm runs, it builds independent sets A and B. If |A| &lt; |B|, we can always find an element x ∈ B−A that can be added to A.</em><br><br>
+    <span style="color:var(--text-muted)">Step through to see the exchange property in action.</span>`;
+}
+
+function updateExchangeWorked(addedIdxs, sorted) {
+  const mstEdges = addedIdxs.map(i=>sorted[i]);
+  const rejected = sorted.filter((_,i)=>!addedIdxs.includes(i));
+  let html = `<strong>Final MST (Independent Set A):</strong><br>`;
+  html += mstEdges.map(([u,v,w])=>`<span class="val">(${u}-${v}, w=${w})</span>`).join(', ');
+  html += `<br><br><strong>Exchange Property verified:</strong><br>`;
+  html += `For any two independent sets A ⊆ B (forests), we can always find an edge in B−A to extend A without creating a cycle.<br><br>`;
+
+  // try to show a concrete exchange example
+  if(mstEdges.length >= 2) {
+    const a = [mstEdges[0]];
+    const b = mstEdges.slice(0,2);
+    html += `<em>Example:</em> A = {(${a[0][0]}-${a[0][1]})}, B = {(${b[0][0]}-${b[0][1]}),(${b[1][0]}-${b[1][1]})}<br>`;
+    html += `|A|=1 &lt; |B|=2 → can add <span class="val">(${b[1][0]}-${b[1][1]})</span> to A.`;
+  }
+  document.getElementById('exchange-worked').innerHTML = html;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  HISTORY
+// ════════════════════════════════════════════════════════════════
+
+function addHistoryRow(idx, s) {
+  const tbody = document.getElementById('history-body');
+  // Only add if not already present
+  if(document.getElementById('hr-'+idx)) return;
+
+  const tr = document.createElement('tr');
+  tr.id = 'hr-'+idx;
+  if(s.type==='consider') tr.classList.add('active-row');
+  let edge = s.type==='done'||s.type==='init' ? '—' : `${s.u}–${s.v}`;
+  let w = s.type==='done'||s.type==='init' ? '—' : s.w;
+  let action = {init:'Sort',consider:'Check',add:'Add ✓',reject:'Reject ✗',done:'Done ✨'}[s.type]||s.type;
+  tr.innerHTML = `<td>${idx+1}</td><td>${edge}</td><td>${w}</td><td style="color:${s.type==='add'?'var(--green)':s.type==='reject'?'var(--red)':s.type==='done'?'var(--purple)':'var(--text-muted)'}">${action}</td>`;
+  tr.onclick = () => applyStep(idx);
+  tbody.appendChild(tr);
+  // keep scrolled to bottom
+  tbody.parentElement.scrollTop = tbody.parentElement.scrollHeight;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  PLAYBACK CONTROLS
+// ════════════════════════════════════════════════════════════════
+
+function stepOnce() {
+  if(state.steps.length === 0) { alert('Click "Build Steps" first!'); return; }
+  if(state.stepIndex + 1 < state.steps.length) {
+    applyStep(state.stepIndex + 1);
+  }
+}
+
+function play() {
+  if(state.steps.length === 0) { alert('Click "Build Steps" first!'); return; }
+  if(state.stepIndex + 1 >= state.steps.length) return;
+  state.playing = true;
+  setStatus('playing');
+  const interval = Math.max(120, 1200 / state.speed);
+  state.timer = setInterval(() => {
+    if(state.stepIndex + 1 < state.steps.length) {
+      applyStep(state.stepIndex + 1);
+    } else {
+      clearInterval(state.timer);
+      state.playing = false;
+    }
+  }, interval);
+}
+
+function pause() {
+  clearInterval(state.timer);
+  state.playing = false;
+  if(state.status !== 'done') setStatus('paused');
+}
+
+function reset(clearGraph=true) {
+  clearInterval(state.timer);
+  state.playing = false;
+  state.steps = [];
+  state.stepIndex = -1;
+  state.counters = {considered:0,added:0,rejected:0,weight:0};
+  state.history = [];
+  addedEdges = [];
+
+  document.getElementById('cnt-considered').textContent = '0';
+  document.getElementById('cnt-added').textContent = '0';
+  document.getElementById('cnt-rejected').textContent = '0';
+  document.getElementById('cnt-weight').textContent = '0';
+  document.getElementById('step-cur').textContent = '0';
+  document.getElementById('step-total').textContent = '0';
+  document.getElementById('step-explain').innerHTML = 'Click "Build Steps" to begin.';
+  document.getElementById('history-body').innerHTML = '';
+  document.querySelectorAll('.pseudo-line').forEach(l=>l.classList.remove('active'));
+  document.getElementById('cmp-content').innerHTML = '<span style="color:var(--text-muted)">Run the visualization to see the comparison.</span>';
+  document.getElementById('exchange-content').innerHTML = 'The exchange property will be demonstrated as the algorithm runs.';
+
+  if(clearGraph) {
+    const svg = document.getElementById('main-svg');
+    svg.innerHTML = '<text x="400" y="250" text-anchor="middle" fill="var(--text-muted)" font-family="Outfit,sans-serif" font-size="14">Load a preset or enter custom edges, then click "Build Steps"</text>';
+  } else if(state.sortedEdges && state.sortedEdges.length > 0) {
+    renderGraph({});
+  }
+
+  setStatus('idle');
+}
+
+// ════════════════════════════════════════════════════════════════
+//  DATA LOADING
+// ════════════════════════════════════════════════════════════════
+
+function loadPreset(i) {
+  const p = PRESETS[i];
+  state.nodes = p.nodes;
+  state.edges = p.edges;
+  state.sortedEdges = [...p.edges].sort((a,b)=>a[2]-b[2]);
+
+  if(p.counter) {
+    setMode('counter');
+    showCounterexample();
+  } else {
+    setMode('matroid');
+  }
+
+  // fill custom input
+  document.getElementById('custom-input').value = p.edges.map(e=>e.join(',')).join('\n');
+  reset(false);
+  renderGraph({});
+  document.getElementById('step-explain').innerHTML = `Preset "<strong>${p.name}</strong>" loaded with <span class="val">${p.nodes}</span> nodes and <span class="val">${p.edges.length}</span> edges. Click "Build Steps" to start.`;
+  setStatus('ready');
+}
+
+function loadCustom() {
+  const raw = document.getElementById('custom-input').value.trim();
+  const lines = raw.split('\n').filter(l=>l.trim());
+  const edges = [];
+  let maxNode = 0;
+  for(const line of lines) {
+    const parts = line.split(',').map(x=>parseInt(x.trim()));
+    if(parts.length !== 3 || parts.some(isNaN)) { alert('Invalid format: use u,v,weight'); return; }
+    edges.push(parts);
+    maxNode = Math.max(maxNode, parts[0], parts[1]);
+  }
+  state.nodes = maxNode + 1;
+  state.edges = edges;
+  state.sortedEdges = [...edges].sort((a,b)=>a[2]-b[2]);
+  setMode('matroid');
+  reset(false);
+  renderGraph({});
+  document.getElementById('step-explain').innerHTML = `Custom graph loaded: <span class="val">${state.nodes}</span> nodes, <span class="val">${edges.length}</span> edges. Click "Build Steps".`;
+  setStatus('ready');
+}
+
+// ════════════════════════════════════════════════════════════════
+//  COUNTEREXAMPLE MODE
+// ════════════════════════════════════════════════════════════════
+
+function showCounterexample() {
+  // Show a non-matroid: items with overlapping coverage
+  // e.g., budget allocation where greedy fails
+  const svg = document.getElementById('main-svg');
+  svg.innerHTML = '';
+  const W=800, H=500;
+
+  // Title
+  const makeText = (x,y,txt,fill,size,bold)=>{
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',x); t.setAttribute('y',y);
+    t.setAttribute('fill',fill||'var(--text)');
+    t.setAttribute('font-family','Outfit,sans-serif');
+    t.setAttribute('font-size',size||12);
+    if(bold) t.setAttribute('font-weight','700');
+    t.setAttribute('text-anchor','middle');
+    t.textContent = txt;
+    svg.appendChild(t);
+    return t;
+  };
+
+  makeText(W/2, 30, '⚠️ Counterexample: Non-Matroid Set System', 'var(--orange)', 14, true);
+  makeText(W/2, 55, 'Ground set S = {a, b, c}  |  Independent sets: {}, {a}, {b}, {c}, {a,b}  (violates exchange property!)', 'var(--text-muted)', 11);
+
+  // Show the set system
+  const items = [{id:'a',val:3,x:200},{id:'b',val:2.5,x:400},{id:'c',val:2,x:600}];
+  items.forEach(item=>{
+    const r = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    r.setAttribute('x',item.x-40); r.setAttribute('y',100);
+    r.setAttribute('width',80); r.setAttribute('height',80);
+    r.setAttribute('fill','#1c2128'); r.setAttribute('stroke','var(--orange)'); r.setAttribute('stroke-width',2); r.setAttribute('rx',8);
+    svg.appendChild(r);
+    makeText(item.x, 148, item.id, 'var(--accent)', 22, true);
+    makeText(item.x, 172, `w=${item.val}`, 'var(--orange)', 11);
+  });
+
+  makeText(W/2, 230, 'Greedy selects: a (w=3) → tries to add b → {a,b} is independent ✓ → tries c → {a,b,c} NOT independent ✗', 'var(--text)', 11);
+  makeText(W/2, 255, 'Greedy result: {a, b}  →  total weight = 5.5', 'var(--green)', 12, true);
+
+  // Optimal solution row
+  const oRect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+  oRect.setAttribute('x',W/2-150); oRect.setAttribute('y',270);
+  oRect.setAttribute('width',300); oRect.setAttribute('height',60);
+  oRect.setAttribute('fill','#1a2130'); oRect.setAttribute('stroke','var(--red)'); oRect.setAttribute('stroke-width',1.5); oRect.setAttribute('rx',8);
+  svg.appendChild(oRect);
+  makeText(W/2, 296, 'Non-Matroid Violation:', 'var(--red)', 11, true);
+  makeText(W/2, 316, 'Exchange: {a} and {b,c} both independent, |{a}|<|{b,c}|', 'var(--text)', 10);
+  makeText(W/2, 332, 'But neither b nor c can be added to {a} → axiom VIOLATED', 'var(--red)', 10);
+
+  makeText(W/2, 380, 'In a TRUE matroid, greedy ALWAYS finds the optimum.', 'var(--text-muted)', 11);
+  makeText(W/2, 398, 'This set system fails the exchange axiom, so greedy may be suboptimal.', 'var(--text-muted)', 10);
+
+  document.getElementById('cmp-content').innerHTML = `
+    <table class="cmp-table">
+      <tr><th>Set</th><th>Independent?</th><th>Exchange holds?</th></tr>
+      <tr><td>∅</td><td class="cmp-ok">✓</td><td rowspan="5" style="vertical-align:middle;color:var(--red)">✗ Fails!<br><small>Cannot extend {a} using {b,c}</small></td></tr>
+      <tr><td>{a},{b},{c}</td><td class="cmp-ok">✓</td></tr>
+      <tr><td>{a,b}</td><td class="cmp-ok">✓</td></tr>
+      <tr><td>{a,c},{b,c}</td><td class="cmp-bad">✗ NOT independent</td></tr>
+      <tr><td>{a,b,c}</td><td class="cmp-bad">✗ NOT independent</td></tr>
+    </table>`;
+
+  document.getElementById('exchange-content').innerHTML = `
+    <strong class="bad">Exchange Property FAILS here:</strong><br>
+    Let A = {a}, B = {b, c}<br>
+    Both are independent, |A|=1 &lt; |B|=2<br>
+    We need ∃x ∈ B−A = {b,c}: A∪{x} ∈ I<br>
+    But {a,c} ∉ I and {a,b} is OK…<br>
+    Wait — {a,b} IS independent but {a,c} is not!<br>
+    <br>
+    <em>This specific non-matroid still has a partial exchange but breaks for other pairs. A fully broken example is when NO element of B-A can extend A.</em>`;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  MODE & STATUS
+// ════════════════════════════════════════════════════════════════
+
+function setMode(m) {
+  state.mode = m;
+  document.getElementById('btn-matroid').classList.toggle('active', m==='matroid');
+  document.getElementById('btn-counter').classList.toggle('active', m==='counter');
+  document.getElementById('mode-label').textContent = m==='matroid' ? 'GRAPHIC MATROID (MST)' : '⚠️ COUNTEREXAMPLE — NON-MATROID';
+  if(m==='counter') showCounterexample();
+}
+
+function setStatus(s) {
+  state.status = s;
+  const el = document.getElementById('status-display');
+  el.className = 'status-'+s;
+  document.getElementById('status-text').textContent = {idle:'Idle',ready:'Ready',playing:'Playing',paused:'Paused',done:'Done'}[s]||s;
+}
+
+function updateSpeed(v) {
+  state.speed = v/4;
+  document.getElementById('speed-label').textContent = state.speed+'x';
+  if(state.playing) { clearInterval(state.timer); play(); }
+}
+
+// ════════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════════
+loadPreset(0);
+</script>
+</body>
+</html>
